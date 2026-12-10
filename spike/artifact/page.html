@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD 審閱（Artifact 實測）</title>
+<meta name="claude:search" content="Markdown 文件審閱頁：左邊是排版好的文件，選取一段文字就能加註，選分類並寫下意見；右邊列出所有註解，可標記解決或刪除。像校稿時在頁邊寫批註。註解存在頁面的資料庫，供 Claude 讀回。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 安靜的工作工具，像校稿桌，不搶文件的風頭
+   IDEA: 一張校樣：白紙上的正文，頁邊是紅筆批註
+   PICTURE: 文件本身就是畫面，批註卡排在右側頁邊
+   COLOUR and TYPE: 紙白、墨黑、校對紅一色點綴；Noto Sans TC
+   LAYOUT: 頂列放文件與狀態；正文 + 右側批註欄，900px 以下上下疊 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121315);--paper:light-dark(#fff,#1b1c1f);--ink:light-dark(#1d1f23,#e6e6e3);--mute:light-dark(#686b72,#9a9da4);--line:light-dark(#e2e2de,#2c2e33);--red:light-dark(#c8202f,#ff6b6b);--mark:light-dark(#ffe9a8,#5b4a12);--mark-done:light-dark(#e6efe2,#26352a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:36px;padding:4px 12px}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px max(3vw,16px);background:var(--paper);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;font-weight:700}
+#docSel{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px 8px;max-width:100%}
+#meta{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+#sync{margin-inline-start:auto;font-size:13px;color:var(--mute)}
+#sync.err{color:var(--red)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;max-width:1240px;margin:0 auto;padding:24px max(3vw,16px)}
+#paper{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:clamp(20px,4vw,48px)}
+#doc{max-width:70ch}
+#doc h1,#doc h2,#doc h3{line-height:1.25;text-wrap:balance}
+#doc h1{font-size:32px}#doc h2{font-size:24px}#doc h3{font-size:19px}
+#doc pre{overflow-x:auto;background:var(--bg);padding:12px;border-radius:8px;font-size:14px}
+#doc code{overflow-wrap:anywhere}
+#doc table{border-collapse:collapse;display:block;overflow-x:auto}#doc td,#doc th{border:1px solid var(--line);padding:4px 8px}
+#doc blockquote{margin:0;padding-inline-start:14px;border-inline-start:3px solid var(--line);color:var(--mute)}
+#doc .hl-block{box-shadow:-10px 0 0 -7px var(--red)}
+mark.anno{background:var(--mark);color:inherit;border-radius:2px;cursor:pointer}
+mark.anno.resolved{background:var(--mark-done)}
+mark.anno[data-sym]::before{content:attr(data-sym);color:var(--red);font-weight:700;font-size:12px;margin-inline-end:2px}
+aside h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.card.done{opacity:.6}
+.card.flash{outline:2px solid var(--red)}
+.card .top{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--mute)}
+.card .sym{color:var(--red);font-weight:700}
+.card q{display:block;margin:4px 0;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.card p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.card .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.card select{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);max-width:100%}
+#general{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--paper);font-size:16px}
+.empty{color:var(--mute);font-size:14px}
+#addBtn{position:absolute;z-index:6;display:none;background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 4px 14px rgb(0 0 0/.18)}
+#pop{position:fixed;inset:0;z-index:7;display:none;place-items:center;background:rgb(0 0 0/.35);padding:16px}
+#pop.on{display:grid}
+#popBox{background:var(--paper);border-radius:12px;padding:18px;width:min(520px,100%);box-shadow:0 18px 50px rgb(0 0 0/.3)}
+#popQuote{color:var(--mute);font-size:14px;max-height:5.5em;overflow:auto;overflow-wrap:anywhere;margin:0 0 10px}
+#kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+#kinds label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;cursor:pointer}
+#kinds input{accent-color:var(--red)}
+#popText{width:100%;min-height:100px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);font-size:16px}
+#popBox .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#kinds{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>MD 審閱</h1>
+  <select id="docSel" aria-label="選擇文件"><option>載入中…</option></select>
+  <span id="meta"></span>
+  <span id="sync" role="status">連線資料庫中…</span>
+</header>
+<main>
+  <section id="paper"><div id="doc"><p class="empty">等待文件…</p></div></section>
+  <aside>
+    <h2 id="cardsTitle">註解</h2>
+    <div id="cards"><p class="empty">在左邊選取一段文字，按「加註」。</p></div>
+    <h2 style="margin-top:20px">其它意見</h2>
+    <textarea id="general" placeholder="寫給整份文件、不對應特定段落的意見"></textarea>
+    <div class="row" style="display:flex;justify-content:flex-end;margin-top:6px"><button id="genSave">儲存其它意見</button></div>
+  </aside>
+</main>
+<button id="addBtn" type="button">加註</button>
+<div id="pop" role="dialog" aria-modal="true" aria-labelledby="popTitle">
+  <div id="popBox">
+    <h2 id="popTitle" style="font-size:17px;margin:0 0 6px">加上註解</h2>
+    <p id="popQuote"></p>
+    <div id="kinds"></div>
+    <textarea id="popText" placeholder="你的意見"></textarea>
+    <div class="row"><button id="popCancel" type="button">取消</button><button id="popSave" class="primary" type="button">儲存</button></div>
+  </div>
+</div>
+<script>/*@@DIFF@@*/</script>
+<script>
+{
+/*@@RENDER@@*/
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const NAME={"see-comment":"見說明","agree":"同意","explain-more":"請展開解釋","offer-alternatives":"提出不同的方式供選擇","delete-text":"刪除這些字","rethink-first-principles":"第一性原理重新評估","state-positively":"不反向列舉","drop-feature":"此功能取消"};
+const SYM=Object.fromEntries(MDRDiff.KINDS.map(k=>[k.kind,k.sym]));
+const st={db:null,docs:[],id:null,doc:null,anns:[],blocks:[],unAnn:null,unGen:null,pending:null};
+
+function sync(text,isErr){ const s=$("#sync"); s.textContent=text; s.classList.toggle("err",!!isErr); }
+async function write(label,fn){
+  sync("儲存中…");
+  try{ await fn(); sync("已同步"); }
+  catch(e){ sync(label+"失敗："+(e&&e.code||"未知錯誤"),true); }
+}
+
+/* 文件清單 */
+function renderPicker(){
+  const sel=$("#docSel");
+  if(!st.docs.length){ sel.innerHTML="<option>還沒有文件</option>"; return; }
+  sel.innerHTML=st.docs.map(d=>`<option value="${esc(d.id)}">${esc(d.name||d.id)}</option>`).join("");
+  if(st.id) sel.value=st.id;
+}
+function pick(id){
+  if(!st.docs.some(d=>d.id===id)) id=st.docs[0]&&st.docs[0].id;
+  if(!id || id===st.id){ if(id) showDoc(); return; }
+  st.id=id; $("#docSel").value=id;
+  if(location.hash.slice(1)!==id) history.replaceState(null,"","#"+id);
+  if(st.unAnn) st.unAnn(); if(st.unGen) st.unGen();
+  st.anns=[];
+  st.unAnn=st.db.collection("docs/"+id+"/annotations").onSnapshot(s=>{
+    st.anns=s.docs.map(d=>d.data()).filter(Boolean); applyHighlights(); renderCards();
+  },e=>sync("讀註解失敗："+e.code,true));
+  st.unGen=st.db.doc("docs/"+id+"/meta/general").onSnapshot(s=>{
+    const g=$("#general"); if(document.activeElement!==g) g.value=(s.exists&&s.data().text)||"";
+  },()=>{});
+  showDoc();
+}
+function showDoc(){
+  st.doc=st.docs.find(d=>d.id===st.id)||null;
+  if(!st.doc){ $("#doc").innerHTML='<p class="empty">還沒有文件。</p>'; return; }
+  $("#meta").textContent=[st.doc.path,st.doc.host&&("主機 "+st.doc.host)].filter(Boolean).join("　");
+  $("#doc").innerHTML=renderMarkdown(String(st.doc.text||""));
+  st.blocks=buildBlocks(); applyHighlights(); renderCards();
+}
+
+/* 區塊與螢光（取自 reviewer.js 的做法） */
+function ownText(el){ const c=el.cloneNode(true); c.querySelectorAll("[data-line]").forEach(x=>x.remove()); c.querySelectorAll("td,th").forEach(x=>x.append(" ")); return c.textContent.replace(/\s+/g," ").trim(); }
+function buildBlocks(){
+  const lines=MDRDiff.normText(String(st.doc.text||"")).split("\n"), by=new Map();
+  for(const el of document.querySelectorAll("#doc [data-line]")){
+    const line=+el.dataset.line, end=+el.dataset.end||line, prev=by.get(line);
+    if(!line||(prev&&prev.end<end)) continue; by.set(line,{line,end,el});
+  }
+  return [...by.values()].sort((a,b)=>a.line-b.line).map(b=>({line:b.line,end:b.end,src:lines.slice(b.line-1,b.end).join("\n").replace(/\n+$/,""),text:ownText(b.el)}));
+}
+function applyHighlights(){
+  document.querySelectorAll("#doc mark.anno").forEach(m=>m.replaceWith(...m.childNodes));
+  document.querySelectorAll("#doc .hl-block").forEach(b=>b.classList.remove("hl-block"));
+  $("#doc").normalize();
+  for(const a of st.anns){
+    const block=document.querySelector('#doc [data-line="'+a.line+'"]'); if(!block) continue;
+    if(!wrapQuote(block,a)) block.classList.add("hl-block");
+  }
+}
+function wrapQuote(block,a){
+  const need=String(a.quote||"").replace(/\s+/g,"").length; if(!need) return false;
+  const w=document.createTreeWalker($("#doc"),NodeFilter.SHOW_TEXT); w.currentNode=block;
+  const nodes=[]; let first=0,extra=0;
+  for(let n; extra<need && (n=w.nextNode()); ){ if(block.contains(n)) first++; else extra+=n.nodeValue.replace(/\s+/g,"").length; nodes.push(n); }
+  const hit=MDRDiff.locateQuote(nodes.map(n=>n.nodeValue),a.quote,first); if(!hit) return false;
+  const k=MDRDiff.kindOf(a); let prev=null;
+  for(const [i,from,to] of hit){
+    const n=nodes[i],r=document.createRange(),m=document.createElement("mark"),b=n.parentElement.closest("[data-line]");
+    r.setStart(n,from); r.setEnd(n,to);
+    m.className="anno"+(a.status==="resolved"?" resolved":"");
+    if(b!==prev){ m.dataset.sym=SYM[k]; prev=b; }
+    m.title="【"+NAME[k]+"】"+(a.comment||"");
+    m.addEventListener("click",()=>focusCard(a.id));
+    r.surroundContents(m);
+  }
+  return true;
+}
+
+/* 註解卡片 */
+function renderCards(){
+  const list=[...st.anns].sort((a,b)=>a.line-b.line);
+  const open=list.filter(MDRDiff.isTodo).length;
+  $("#cardsTitle").textContent="註解（未解決 "+open+"／共 "+list.length+"）";
+  if(!list.length){ $("#cards").innerHTML='<p class="empty">在左邊選取一段文字，按「加註」。</p>'; return; }
+  $("#cards").innerHTML=list.map(a=>{ const k=MDRDiff.kindOf(a); return `
+    <div class="card${a.status==="resolved"?" done":""}" data-id="${esc(a.id)}">
+      <div class="top"><span class="sym">${esc(SYM[k])}</span><span>${esc(NAME[k])}</span><span>第 ${esc(a.line)} 行</span></div>
+      <q>${esc(a.quote)}</q>${a.comment?`<p>${esc(a.comment)}</p>`:""}
+      <div class="row">
+        <select data-act="kind" aria-label="分類">${MDRDiff.KINDS.map(x=>`<option value="${x.kind}"${x.kind===k?" selected":""}>${x.sym} ${NAME[x.kind]}</option>`).join("")}</select>
+        <button data-act="status" type="button">${a.status==="resolved"?"重開":"標記解決"}</button>
+        <button data-act="del" type="button">刪除</button>
+      </div>
+    </div>`; }).join("");
+}
+function focusCard(id){
+  const c=document.querySelector('.card[data-id="'+CSS.escape(id)+'"]'); if(!c) return;
+  c.scrollIntoView({block:"nearest",behavior:"smooth"}); c.classList.add("flash"); setTimeout(()=>c.classList.remove("flash"),1200);
+}
+const annRef=id=>st.db.doc("docs/"+st.id+"/annotations/"+id);
+$("#cards").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-act]"); if(!btn) return;
+  const id=btn.closest(".card").dataset.id, a=st.anns.find(x=>x.id===id); if(!a) return;
+  if(btn.dataset.act==="status") write("更新",()=>annRef(id).update({status:a.status==="resolved"?"open":"resolved"}));
+  if(btn.dataset.act==="del") write("刪除",()=>annRef(id).delete());
+});
+$("#cards").addEventListener("change",e=>{
+  const s=e.target.closest("select[data-act=kind]"); if(!s) return;
+  write("更新",()=>annRef(s.closest(".card").dataset.id).update({kind:s.value}));
+});
+
+/* 選字 → 加註 */
+function selectionInfo(){
+  const s=window.getSelection(); if(!s.rangeCount||s.isCollapsed) return null;
+  const r=s.getRangeAt(0); if(!$("#doc").contains(r.commonAncestorContainer)) return null;
+  const startEl=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement;
+  const block=startEl&&startEl.closest("[data-line]"); const quote=s.toString().replace(/\s+/g," ").trim();
+  if(!block||!quote) return null;
+  return {line:+block.dataset.line,quote,rect:r.getBoundingClientRect()};
+}
+document.addEventListener("mouseup",()=>setTimeout(()=>{
+  if($("#pop").classList.contains("on")) return;
+  const info=selectionInfo(), b=$("#addBtn");
+  if(!info||!st.doc){ b.style.display="none"; return; }
+  st.pending=info; b.style.display="block";
+  b.style.left=Math.max(8,info.rect.left+scrollX)+"px"; b.style.top=(info.rect.bottom+scrollY+6)+"px";
+},0));
+$("#kinds").innerHTML=MDRDiff.KINDS.map((x,i)=>`<label><input type="radio" name="kind" value="${x.kind}"${i?"":" checked"}> <b>${x.sym}</b> ${NAME[x.kind]}</label>`).join("");
+$("#addBtn").addEventListener("click",()=>{
+  if(!st.pending) return; $("#addBtn").style.display="none";
+  $("#popQuote").textContent="「"+st.pending.quote+"」　第 "+st.pending.line+" 行";
+  $("#popText").value=""; $("#pop").classList.add("on"); $("#popText").focus();
+});
+function closePop(){ $("#pop").classList.remove("on"); st.pending=null; }
+$("#popCancel").addEventListener("click",closePop);
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#pop").classList.contains("on")) closePop(); });
+$("#popSave").addEventListener("click",()=>{
+  const p=st.pending; if(!p||!st.db) return;
+  const kind=(document.querySelector("#kinds input:checked")||{}).value||"see-comment";
+  const comment=$("#popText").value.trim();
+  if(kind==="see-comment"&&!comment){ $("#popText").focus(); return; }
+  const idx=st.blocks.findIndex(b=>b.line===p.line);
+  const ctx=MDRDiff.contextAt(st.blocks,idx);
+  const id="a"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const a=MDRDiff.newAnnotation({id,line:p.line,quote:p.quote,comment,kind,context:ctx});
+  closePop(); window.getSelection().removeAllRanges();
+  write("新增",()=>annRef(id).set(JSON.parse(JSON.stringify(a))));
+});
+$("#genSave").addEventListener("click",()=>{
+  if(!st.db||!st.id) return;
+  write("儲存",()=>st.db.doc("docs/"+st.id+"/meta/general").set({text:$("#general").value,at:new Date().toISOString()}));
+});
+$("#docSel").addEventListener("change",e=>pick(e.target.value));
+addEventListener("hashchange",()=>{ if(st.db) pick(location.hash.slice(1)); });
+
+/* 連上資料庫 */
+const timer=setTimeout(()=>sync("暫時連不上資料庫，資料可能不是最新",true),10000);
+if(!window.claude){ clearTimeout(timer); sync("這頁要在 claude.ai 的 Artifact 裡開",true); }
+else window.claude.use("db").then(db=>{
+  if(!db){ clearTimeout(timer); sync("這個檢視讀不到資料庫",true); return; }
+  st.db=db;
+  db.collection("docs").onSnapshot(s=>{
+    if(!s.metadata.fromCache){ clearTimeout(timer); sync("已同步"); }
+    st.docs=s.docs.map(d=>Object.assign({id:d.id},d.data())); renderPicker();
+    if(!st.id) pick(location.hash.slice(1)); else showDoc();
+  },e=>{ clearTimeout(timer); sync("讀文件清單失敗："+e.code,true); });
+});
+}
+</script>
+</body>
+</html>
