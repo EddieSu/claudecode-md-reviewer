@@ -1,0 +1,6 @@
+{
+  "name": "mdr-spike",
+  "version": "0.1.0",
+  "description": "md-reviewer 改成 mod 前的實測：在 desktop app 窗格開 .md、讀選字、寫測試檔",
+  "types": "./types/index.d.ts"
+}
