@@ -9,13 +9,13 @@
 - 這不是線上服務，是本機 CLI：`npm install -g claudecode-md-reviewer` 後執行 `md-reviewer <檔案.md>`，或不安裝直接 `npx claudecode-md-reviewer <檔案.md>`。它會在 127.0.0.1 起一個本機伺服器，閒置 30 分鐘自動結束；需要 Node.js 18 以上。
 
 ## 進行中
-沒有進行中的 OpenSpec change。待補：OpenProject 工單（讀取被拒，回 403）。
+沒有進行中的 OpenSpec change。這是個人開發的工具，不在 OpenProject 開工單。
 
 ## 已知問題
-GitHub 上沒有未結案的錯誤回報（2026-12-10 查）；OpenProject 讀不到，見「進行中」的待補。
+GitHub 上沒有未結案的錯誤回報（2026-12-10 查）。
 
 ## 下一步
-待補：事實檔沒有寫接下來的計畫。
+待補：還沒有排定的下一步。
 
 ---
 🤖 claude-opus-5-5 · effort: xhigh · 2026-12-10
