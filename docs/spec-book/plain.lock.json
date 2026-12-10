@@ -1,0 +1,310 @@
+{
+  "packaging-distribution|Installable as an npm package": {
+    "id": "PKG-01",
+    "hash": "fd78396fca56"
+  },
+  "packaging-distribution|Package ships only necessary files": {
+    "id": "PKG-02",
+    "hash": "14f5e97122d1"
+  },
+  "packaging-distribution|Declared runtime contract": {
+    "id": "PKG-03",
+    "hash": "4b192baf6daf"
+  },
+  "packaging-distribution|Versioning and changelog": {
+    "id": "PKG-04",
+    "hash": "7c18779476bb"
+  },
+  "cross-platform-cli|CLI ensures the local server is running": {
+    "id": "CLI-01",
+    "hash": "006aea99b7e1"
+  },
+  "cross-platform-cli|CLI enqueues the target file": {
+    "id": "CLI-02",
+    "hash": "f62c83538be8"
+  },
+  "cross-platform-cli|Cross-platform browser launch with fallback": {
+    "id": "CLI-03",
+    "hash": "4948eb7ae05f"
+  },
+  "cross-platform-cli|Push semantics preserve a single review tab": {
+    "id": "CLI-04",
+    "hash": "564f57f9729b"
+  },
+  "user-configuration|Pins resolved from user-writable config with bundled fallback": {
+    "id": "CFG-01",
+    "hash": "ab87762ce718"
+  },
+  "user-configuration|Bundled example ships with no personal pins": {
+    "id": "CFG-02",
+    "hash": "e7784b91db31"
+  },
+  "user-configuration|Home-directory expansion in pin paths": {
+    "id": "CFG-03",
+    "hash": "324507fe02ea"
+  },
+  "user-configuration|User data lives in the user home directory": {
+    "id": "CFG-04",
+    "hash": "3f9fcbc2e3fb"
+  },
+  "native-file-open|Open a markdown file via an in-app file browser": {
+    "id": "OPEN-01",
+    "hash": "a52a4cfcde50"
+  },
+  "native-file-open|Cross-platform directory listing": {
+    "id": "OPEN-02",
+    "hash": "3d1eb6217a09"
+  },
+  "native-file-open|Browse requires a valid token": {
+    "id": "OPEN-03",
+    "hash": "9537e66c9e47"
+  },
+  "mermaid-rendering|Render mermaid code blocks as diagrams": {
+    "id": "MMD-01",
+    "hash": "c2624863000a"
+  },
+  "mermaid-rendering|Mermaid library is vendored and offline": {
+    "id": "MMD-02",
+    "hash": "90c609cea493"
+  },
+  "mermaid-rendering|Invalid diagrams fall back to code": {
+    "id": "MMD-03",
+    "hash": "c6f17ce1a115"
+  },
+  "back-to-top|Back-to-top button in the reading pane": {
+    "id": "TOP-01",
+    "hash": "85c008aa79b1"
+  },
+  "selection-actions|Selection toolbar for article text": {
+    "id": "SEL-01",
+    "hash": "f0a6527e684a"
+  },
+  "selection-actions|Copy selected text": {
+    "id": "SEL-02",
+    "hash": "a1d962ade7b7"
+  },
+  "selection-actions|Annotate from the toolbar": {
+    "id": "SEL-03",
+    "hash": "a74a3210bc00"
+  },
+  "selection-actions|Toolbar dismissal": {
+    "id": "SEL-04",
+    "hash": "f374dacaf8c9"
+  },
+  "selection-actions|Keyboard operation": {
+    "id": "SEL-05",
+    "hash": "d4865d8cabf2"
+  },
+  "selection-actions|Open annotation box is not interrupted": {
+    "id": "SEL-06",
+    "hash": "94b5bb46daa3"
+  },
+  "selection-actions|Annotation box closes when another document opens": {
+    "id": "SEL-07",
+    "hash": "403882bf9891"
+  },
+  "annotation-kinds|Fixed set of annotation kinds": {
+    "id": "KIND-01",
+    "hash": "ec84583565b6"
+  },
+  "annotation-kinds|Kind stored per annotation": {
+    "id": "KIND-02",
+    "hash": "08b81f46cb64"
+  },
+  "annotation-kinds|Missing or unknown kind is See comment": {
+    "id": "KIND-03",
+    "hash": "3dfc35031937"
+  },
+  "annotation-kinds|Kind picker in the annotation box": {
+    "id": "KIND-04",
+    "hash": "095f03e81fe9"
+  },
+  "annotation-kinds|Kind is recognizable without color": {
+    "id": "KIND-05",
+    "hash": "357efec8a751"
+  },
+  "annotation-kinds|Kind can be changed on the card": {
+    "id": "KIND-06",
+    "hash": "2cda7b5390be"
+  },
+  "annotation-kinds|Copy for Claude carries kinds": {
+    "id": "KIND-07",
+    "hash": "7e6c07aa250f"
+  },
+  "annotation-kinds|Agree annotations are not to-dos": {
+    "id": "KIND-08",
+    "hash": "b1aac0910562"
+  },
+  "quote-highlighting|Quote is highlighted as text across formatting and blocks": {
+    "id": "HL-01",
+    "hash": "e4022be38bab"
+  },
+  "quote-highlighting|Kind badge in every block of a highlight": {
+    "id": "HL-02",
+    "hash": "6f89b76f4361"
+  },
+  "quote-highlighting|Whole-block mark only when the quote is not found": {
+    "id": "HL-03",
+    "hash": "2ba4f033dd0a"
+  },
+  "quote-highlighting|Clicking a highlight focuses its own card": {
+    "id": "HL-04",
+    "hash": "cc75666a6ce0"
+  },
+  "general-comment|Other comments box below the article": {
+    "id": "GEN-01",
+    "hash": "75a6d831fc0c"
+  },
+  "general-comment|Other comments are saved in the sidecar": {
+    "id": "GEN-02",
+    "hash": "94ebee2aad35"
+  },
+  "general-comment|Older server is detected": {
+    "id": "GEN-03",
+    "hash": "6bd04fbc5dcd"
+  },
+  "general-comment|Box is read-only while saving is paused": {
+    "id": "GEN-04",
+    "hash": "4e9fdf96037d"
+  },
+  "general-comment|Read-back guidance includes other comments": {
+    "id": "GEN-05",
+    "hash": "c9df3a93dc89"
+  },
+  "annotation-revision-diff|Accurate block source ranges": {
+    "id": "DIFF-01",
+    "hash": "fbf9b7a650bf"
+  },
+  "annotation-revision-diff|Annotation stores its block context": {
+    "id": "DIFF-02",
+    "hash": "c80faf7f72f8"
+  },
+  "annotation-revision-diff|Annotations are matched to the current document on open": {
+    "id": "DIFF-03",
+    "hash": "438e3434317a"
+  },
+  "annotation-revision-diff|Older annotations are handled conservatively": {
+    "id": "DIFF-04",
+    "hash": "9ee62d014f5a"
+  },
+  "annotation-revision-diff|Opening a document never writes the sidecar": {
+    "id": "DIFF-05",
+    "hash": "38a363479cbd"
+  },
+  "annotation-revision-diff|Old/new difference in the annotation card": {
+    "id": "DIFF-06",
+    "hash": "82942bdccfb5"
+  },
+  "annotation-revision-diff|Gone annotations are shown honestly": {
+    "id": "DIFF-07",
+    "hash": "edfc5db00a57"
+  },
+  "annotation-revision-diff|Copy for Claude carries the match state": {
+    "id": "DIFF-08",
+    "hash": "5e3eb1596dc6"
+  },
+  "annotation-revision-diff|Notice when the open document changes on disk": {
+    "id": "DIFF-09",
+    "hash": "63c911bf9fdf"
+  },
+  "review-status|Review-complete record stored in the sidecar": {
+    "id": "REV-01",
+    "hash": "94bd32acf0f3"
+  },
+  "review-status|Fingerprint ignores platform text differences": {
+    "id": "REV-02",
+    "hash": "d0154d413e73"
+  },
+  "review-status|Derived review state": {
+    "id": "REV-03",
+    "hash": "cb6dea5af639"
+  },
+  "review-status|Review-complete toggle in the toolbar": {
+    "id": "REV-04",
+    "hash": "2c70fe0a7bef"
+  },
+  "review-status|Marking is guarded": {
+    "id": "REV-05",
+    "hash": "7b2bf17d91aa"
+  },
+  "review-status|Record follows the review workflow": {
+    "id": "REV-06",
+    "hash": "db387ee14b94"
+  },
+  "review-status|Review state in the left list": {
+    "id": "REV-07",
+    "hash": "753ed6ccd32a"
+  },
+  "sidecar-integrity|Unreadable sidecar is never overwritten": {
+    "id": "SIDE-01",
+    "hash": "6c79da4f32c4"
+  },
+  "sidecar-integrity|Writes keep fields they do not manage": {
+    "id": "SIDE-02",
+    "hash": "f044e36b0f3a"
+  },
+  "sidecar-integrity|Out-of-date writes are refused": {
+    "id": "SIDE-03",
+    "hash": "3e943882c707"
+  },
+  "favorites|Star toggle on sidebar rows": {
+    "id": "FAV-01",
+    "hash": "d89124db0a5f"
+  },
+  "favorites|Favorites persist server-side": {
+    "id": "FAV-02",
+    "hash": "d9918e9800fd"
+  },
+  "favorites|Dedicated Favorites section": {
+    "id": "FAV-03",
+    "hash": "718eb7ea8cd0"
+  },
+  "favorites|Favorites coexist with pins": {
+    "id": "FAV-04",
+    "hash": "171bb4a48d85"
+  },
+  "collapsible-sidebar-sections|Sidebar sections can be collapsed and expanded": {
+    "id": "SEC-01",
+    "hash": "6feefeb1f5b4"
+  },
+  "collapsible-sidebar-sections|History and pinned default to collapsed": {
+    "id": "SEC-02",
+    "hash": "0ec99879b619"
+  },
+  "collapsible-sidebar-sections|Section collapse state persists": {
+    "id": "SEC-03",
+    "hash": "5f904e6a1233"
+  },
+  "collapsible-right-sidebar|Right annotations panel can be collapsed and expanded": {
+    "id": "RPN-01",
+    "hash": "e33830dbd8b4"
+  },
+  "collapsible-right-sidebar|Toggle reachable while collapsed": {
+    "id": "RPN-02",
+    "hash": "f7f451873694"
+  },
+  "collapsible-right-sidebar|Collapsed state persists across sessions": {
+    "id": "RPN-03",
+    "hash": "73d1afde992c"
+  },
+  "ui-i18n|All user-facing strings are localized": {
+    "id": "I18N-01",
+    "hash": "b61cb9faeb60"
+  },
+  "ui-i18n|Ship Traditional Chinese and English": {
+    "id": "I18N-02",
+    "hash": "7d97fd35e1d2"
+  },
+  "ui-i18n|Language selector with persistence and auto-detect": {
+    "id": "I18N-03",
+    "hash": "ffd201eca2ae"
+  },
+  "ui-i18n|Users can add a language by dropping in one file": {
+    "id": "I18N-04",
+    "hash": "869e75f3345c"
+  },
+  "ui-i18n|Missing keys fall back safely": {
+    "id": "I18N-05",
+    "hash": "579fce97a0ca"
+  }
+}

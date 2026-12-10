@@ -1,0 +1,43 @@
+# 規格書設定。格式說明見同資料夾的 README.md。
+id: claudecode-md-reviewer
+title: Markdown 審閱工具（claudecode-md-reviewer）
+subtitle: 在瀏覽器裡替 Markdown 文件選字加註，註解存在文件旁邊，讓 AI 讀回去續做
+owner: 資訊管理處
+openproject: claudecode-md-reviewer
+language: zh-Hant
+database: none
+
+# 功能分組：一個功能（openspec/specs/ 底下的一個資料夾）歸一個模組，順序就是規格書裡的順序。
+modules:
+  - id: launch
+    title: 安裝與啟動
+    capabilities:
+      - packaging-distribution
+      - cross-platform-cli
+      - user-configuration
+  - id: reading
+    title: 開啟與閱讀文件
+    capabilities:
+      - native-file-open
+      - mermaid-rendering
+      - back-to-top
+  - id: annotating
+    title: 選字加註
+    capabilities:
+      - selection-actions
+      - annotation-kinds
+      - quote-highlighting
+      - general-comment
+  - id: revision
+    title: 文件改版與審閱狀態
+    capabilities:
+      - annotation-revision-diff
+      - review-status
+      - sidecar-integrity
+  - id: workspace
+    title: 介面與個人設定
+    capabilities:
+      - favorites
+      - collapsible-sidebar-sections
+      - collapsible-right-sidebar
+      - ui-i18n
