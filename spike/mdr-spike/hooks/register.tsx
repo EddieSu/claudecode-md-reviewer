@@ -72,7 +72,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button, Markdown } = $.ui.resolve(e)
+    const { Box, Text, Button, Markdown, Code, Input } = $.ui.resolve(e)
     const current = await read($, doc)
     const lines = await read($, log)
 
@@ -134,6 +134,18 @@ export const register: Register = on => {
           ) : (
             lines.map(l => <Text>{l}</Text>)
           )}
+        </Box>
+        <Box flexDirection="column" borderStyle="round" paddingX={1}>
+          <Text bold>選字測試：下面四種元件各試著用滑鼠選一次</Text>
+          <Text>① Text 元件：這一行是 Text，試著選「審閱迴路」這四個字。</Text>
+          <Markdown text={'② Markdown 元件：這一行是 **Markdown**，試著選「審閱迴路」這四個字。'} />
+          <Code source={'③ Code 元件：這一行是 Code，試著選「審閱迴路」這四個字。'} />
+          <Input
+            key="probe-input"
+            label="④ Input 元件"
+            value="這一行是 Input，試著選「審閱迴路」這四個字。"
+            onSubmit={() => {}}
+          />
         </Box>
         <Markdown text={shown} />
       </Box>
