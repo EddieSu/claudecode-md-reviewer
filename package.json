@@ -11,6 +11,7 @@
     "vendor/",
     "scripts/",
     "server.cjs",
+    "sidecar.cjs",
     "reviewer.html",
     "reviewer.css",
     "reviewer.js",
@@ -28,7 +29,7 @@
   "scripts": {
     "start": "node bin/md-reviewer.js",
     "demo": "node bin/md-reviewer.js DEMO.md",
-    "test": "node test/diff.test.cjs"
+    "test": "node test/diff.test.cjs && node test/sidecar.test.cjs && node test/server.test.cjs"
   },
   "keywords": [
     "markdown",

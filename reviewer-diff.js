@@ -197,6 +197,22 @@ function newAnnotation(f){
 // 存檔：以記憶體裡的註解物件為底（陌生欄位、kind／color／context 的原值照帶，沒有的不補），再正規化已知欄位。
 function annToSave(a){ return Object.assign({}, a, { comment:a.comment==null?"":String(a.comment) }); }
 
-const api = { normText, key, sim, typeOf, contextAt, reanchor, textDiff, locateQuote, KINDS, kindOf, isTodo, newAnnotation, annToSave };
+// ── Artifact 修改紀錄的檢查碼（瀏覽器用 crypto.subtle、Node 用 crypto 對同一段文字算 SHA-256）──
+// 穩定序列化：同 JSON.stringify，但每個物件的鍵依預設的字碼順序排（不用 localeCompare），瀏覽器與 Node 結果一致。
+function canonicalJSON(v){
+  if(v===null || typeof v!=="object") return JSON.stringify(v);
+  if(Array.isArray(v)) return "["+v.map(x=>x===undefined||typeof x==="function"?"null":canonicalJSON(x)).join(",")+"]";
+  const keys=Object.keys(v).filter(k=>v[k]!==undefined && typeof v[k]!=="function").sort();
+  return "{"+keys.map(k=>JSON.stringify(k)+":"+canonicalJSON(v[k])).join(",")+"}";
+}
+// 要算 SHA-256 的文字：文件代號 + 換行 + 穩定序列化（綁定文件代號，放錯文件就對不上）。
+function sumText(docId, value){ return String(docId)+"\n"+canonicalJSON(value); }
+// 一個項目的版本：註解帶 id，「其它意見」與審閱完成紀錄不帶。
+function versionValue(type, id, data){ return type==="annotation" ? { type, id, data } : { type, data }; }
+// 修改紀錄 sum 涵蓋的欄位。
+function changeValue(ch){ return ch.type==="annotation" ? { type:ch.type, id:ch.id, data:ch.data, from:ch.from } : { type:ch.type, data:ch.data, from:ch.from }; }
+
+const api = { normText, key, sim, typeOf, contextAt, reanchor, textDiff, locateQuote, KINDS, kindOf, isTodo, newAnnotation, annToSave,
+  canonicalJSON, sumText, versionValue, changeValue };
 if(typeof module!=="undefined" && module.exports) module.exports=api; else root.MDRDiff=api;
 })(typeof window!=="undefined" ? window : this);

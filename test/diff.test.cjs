@@ -177,4 +177,34 @@ t("locateQuote 起點必須在區塊內；找不到、空引文回 null", ()=>{
   assert.strictEqual(D.locateQuote(["abc"], "  ", 1), null);
 });
 
+t("canonicalJSON：鍵依字碼排序（大寫在前、非 ASCII 在後），巢狀也排，陣列順序不變", ()=>{
+  assert.strictEqual(D.canonicalJSON({ b:1, a:{ z:[3,1,{ y:1, X:2 }], é:1, E:2, e:3 } }),
+    '{"a":{"E":2,"e":3,"z":[3,1,{"X":2,"y":1}],"é":1},"b":1}');
+});
+
+t("canonicalJSON：null、空字串、空物件與陣列、數字照 JSON.stringify", ()=>{
+  assert.strictEqual(D.canonicalJSON(null), "null");
+  assert.strictEqual(D.canonicalJSON({ n:null, s:"", o:{}, a:[], x:1.5, y:-0, z:1e-7 }), '{"a":[],"n":null,"o":{},"s":"","x":1.5,"y":0,"z":1e-7}');
+});
+
+t("canonicalJSON：中文、emoji、不換行空白、換行與 tab 跟 JSON.stringify 的跳脫一致", ()=>{
+  const s="中文「測試」👍🏽 👨‍👩‍👧 a b c\n第二行\r\n\t";
+  assert.strictEqual(D.canonicalJSON({ s }), JSON.stringify({ s }));
+  assert.deepStrictEqual(JSON.parse(D.canonicalJSON({ s })), { s });
+});
+
+t("canonicalJSON：undefined 的鍵略過、陣列裡的 undefined 變 null（同 JSON.stringify）", ()=>{
+  assert.strictEqual(D.canonicalJSON({ a:undefined, b:[undefined, 1] }), '{"b":[null,1]}');
+  const v={ q:[1,{ m:undefined, k:"v" }], p:undefined };
+  assert.strictEqual(D.canonicalJSON(v), D.canonicalJSON(JSON.parse(JSON.stringify(v))));
+});
+
+t("sumText／versionValue／changeValue：綁文件代號；註解帶 id，其它意見與完成紀錄不帶", ()=>{
+  assert.strictEqual(D.sumText("d1", { b:1, a:2 }), 'd1\n{"a":2,"b":1}');
+  assert.deepStrictEqual(D.versionValue("annotation","x",{ q:1 }), { type:"annotation", id:"x", data:{ q:1 } });
+  assert.deepStrictEqual(D.versionValue("general","ignored",{ text:"" }), { type:"general", data:{ text:"" } });
+  assert.deepStrictEqual(D.changeValue({ v:1, type:"review", id:"r", data:null, from:"f", sum:"s" }), { type:"review", data:null, from:"f" });
+  assert.deepStrictEqual(D.changeValue({ v:1, type:"annotation", id:"x", data:null, from:null }), { type:"annotation", id:"x", data:null, from:null });
+});
+
 console.log(`\n${n} checks passed`);
