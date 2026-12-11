@@ -15,6 +15,26 @@ const SYM = Object.fromEntries(MDRDiff.KINDS.map(k=>[k.kind,k.sym]));   // kind 
 const cmt = a => a.comment==null ? "" : String(a.comment);              // 意見一律當字串（舊檔可能沒有 comment）
 const $ = s => document.querySelector(s);
 
+/* ───────────────────────── 資料來源 ───────────────────────── */
+// 所有資料請求都經過 api：get("file", {...}) 就是 GET /api/file，回應格式也跟 /api/* 一樣。
+// 本機用 httpApi 送到 server.cjs；Artifact 頁面先載入 reviewer-artifact.js，由它設定 window.MDRApi。
+// test/static.test.cjs 檢查 httpApi 以外沒有直接送請求的程式碼。
+const httpApi = {
+  async get(name, params){
+    const q=Object.entries(params||{}).map(([k,v])=>k+"="+encodeURIComponent(v));
+    q.push("token="+encodeURIComponent(state.token));
+    const r=await fetch("/api/"+name+"?"+q.join("&")); return r.json();
+  },
+  async post(name, body){
+    const r=await fetch("/api/"+name,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(Object.assign({}, body, {token:state.token}))});
+    return r.json();
+  },
+  mermaid(){ return {src:"/vendor/mermaid.min.js"}; },                      // 流程圖套件（Artifact 版回 CDN 網址與 integrity）
+  initialFile(){ return new URLSearchParams(location.search).get("file"); }, // 第一份要開的文件
+};
+const api = window.MDRApi || httpApi;
+
 /* ───────────────────────── i18n ───────────────────────── */
 let STRINGS = {}, EN = {};                       // STRINGS=目前語言;EN=英文 fallback
 function t(key, vars){
@@ -23,8 +43,7 @@ function t(key, vars){
   return s;
 }
 async function fetchLocale(code){
-  try{ const r=await fetch("/api/locale?code="+encodeURIComponent(code)+"&token="+encodeURIComponent(state.token));
-       const d=await r.json(); return d.ok ? d.strings : null; }catch(_){ return null; }
+  try{ const d=await api.get("locale", {code}); return d.ok ? d.strings : null; }catch(_){ return null; }
 }
 function applyLocale(){                           // 套用到靜態 DOM + 重跑動態 render
   document.querySelectorAll("[data-i18n]").forEach(el=>{ el.textContent = t(el.dataset.i18n); });
@@ -44,7 +63,7 @@ function pickInitial(codes){                       // 記住的選擇 → 瀏覽
 }
 async function initLocales(){
   let list=[];
-  try{ const r=await fetch("/api/locales?token="+encodeURIComponent(state.token)); const d=await r.json(); if(d.ok) list=d.locales||[]; }catch(_){}
+  try{ const d=await api.get("locales"); if(d.ok) list=d.locales||[]; }catch(_){}
   if(!list.length) list=[{code:"en",name:"English"}];
   const codes=list.map(l=>l.code);
   EN = (await fetchLocale("en")) || {};
@@ -199,11 +218,12 @@ function buildBlocks(){                            // DOM → [{line,end,src,tex
 }
 const anchorOf = a => state.anchors.get(a.id) || {state:"same"};   // 開檔後才新增的註解查不到 → 當 SAME
 let mermaidLoading=null;
-function loadMermaid(){                            // 懶載 vendored mermaid（只在文件含 mermaid 區塊時）
+function loadMermaid(){                            // 懶載 mermaid（只在文件含 mermaid 區塊時）；網址由 api 提供
   if(window.mermaid) return Promise.resolve(window.mermaid);
   if(mermaidLoading) return mermaidLoading;
   mermaidLoading=new Promise((resolve,reject)=>{
-    const s=document.createElement("script"); s.src="/vendor/mermaid.min.js";
+    const m=api.mermaid(), s=document.createElement("script"); s.src=m.src;
+    if(m.integrity){ s.integrity=m.integrity; s.crossOrigin="anonymous"; }
     s.onload=()=>resolve(window.mermaid); s.onerror=()=>reject(new Error("mermaid load failed"));
     document.head.appendChild(s);
   });
@@ -554,14 +574,13 @@ function markDirty(){
   updateBadge(); saveTimer=setTimeout(saveToServer,500);
 }
 let writeChain=Promise.resolve(), writing=0, writeSeq=0;
-function serverWrite(url, payload){                // 所有寫入排隊一筆一筆送，base 由上一筆回應接力 → 不會自己跟自己衝突
+function serverWrite(name, payload){                // 所有寫入排隊一筆一筆送，base 由上一筆回應接力 → 不會自己跟自己衝突
   const fp=state.file; writing++;
   const run=async()=>{
     try{
       if(state.file!==fp) return {ok:false, error:"switched"};
-      const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(Object.assign(payload(), {path:fp, token:state.token, base:state.base}))});
-      const d=await r.json(); if(d.ok) state.base=d.updatedAt; return d;
+      const d=await api.post(name, Object.assign(payload(), {path:fp, base:state.base}));
+      if(d.ok) state.base=d.updatedAt; return d;
     }catch(e){ return {ok:false, error:e.message}; }
     finally{ writing--; writeSeq++; }
   };
@@ -574,7 +593,7 @@ function failWrite(d){                             // 409：壞檔 / 別處已�
 async function saveToServer(){
   if(!state.file || state.blocked) return;
   const seq=edits;                                 // 其它意見直接取 state：空白也要送 ""，伺服器才會移除（buildSidecar 空白時省略）
-  const d=await serverWrite("/api/save", ()=>Object.assign({annotations:buildSidecar().annotations}, state.generalEdited?{generalComment:state.generalComment}:{}));
+  const d=await serverWrite("save", ()=>Object.assign({annotations:buildSidecar().annotations}, state.generalEdited?{generalComment:state.generalComment}:{}));
   if(d.ok){ if(seq===edits){ state.dirty=false; updateBadge(t("save.saved",{time:new Date().toLocaleTimeString()})); } loadSidebar(); }
   else if(d.error!=="switched") failWrite(d);
 }
@@ -582,8 +601,7 @@ async function loadFile(absPath){
   closePopover(); hideToolbar();                   // 先關加註框與工具列：草稿直接捨棄（等同取消），不會寫進新文件
   clearTimeout(saveTimer); if(state.dirty && !state.blocked) saveToServer(); await writeChain;   // 先把手上的存完，才不會存到別的檔
   try{
-    const r=await fetch("/api/file?path="+encodeURIComponent(absPath)+"&token="+encodeURIComponent(state.token));
-    const d=await r.json();
+    const d=await api.get("file", {path:absPath});
     if(!d.ok){ $("#general").hidden=true; $("#docInner").innerHTML='<div class="empty">'+escapeHtml(t("msg.openFailPrefix"))+'<b>'+escapeHtml(absPath)+'</b>'+escapeHtml(t("msg.openFailSuffix"))+'<br>'+escapeHtml(d.error)+'</div>'; return; }
     state.file=d.path; state.fileName=d.name; state.mdText=d.content; state.annotations=d.annotations||[]; state.dirty=false;
     state.hash=d.hash; state.base=d.updatedAt; state.review=d.review; state.blocked=d.sidecarError?"corrupt":null; state.disk=""; state.flash="";
@@ -616,7 +634,7 @@ function renderDoneBtn(){                          // 標籤寫明「點下去�
   b.classList.toggle("on",s==="done"); b.classList.toggle("warn",s==="stale");
 }
 async function setReview(done){
-  const d=await serverWrite("/api/review", ()=>({done, hash:state.hash}));
+  const d=await serverWrite("review", ()=>({done, hash:state.hash}));
   if(d.ok){ state.review=d.review; renderDoneBtn(); loadSidebar(); return true; }
   if(d.error==="stale"){ state.disk="doc"; renderNotice(); }   // 磁碟上的比畫面新 → 提示重新載入
   else if(d.error!=="switched") failWrite(d);
@@ -649,10 +667,8 @@ $("#btnPick").addEventListener("click",()=>{               // 開內建檔案瀏
   openBrowse(start);
 });
 async function browseTo(dir){
-  const q = (dir==null) ? "" : "&dir="+encodeURIComponent(dir);
   try{
-    const r=await fetch("/api/browse?token="+encodeURIComponent(state.token)+q);
-    const d=await r.json();
+    const d=await api.get("browse", dir==null ? {} : {dir});
     if(!d.ok){ $("#browseList").innerHTML='<div class="navempty">'+escapeHtml(d.error||"error")+'</div>'; return; }
     $("#browsePath").textContent = (d.dir==="::drives") ? t("browse.drives") : d.dir;
     let html="";
@@ -706,8 +722,7 @@ $("#btnCopy").addEventListener("click",async()=>{
 async function loadSidebar(){
   try{
     const f=state.file, seq=writeSeq;
-    const r=await fetch("/api/sidebar?token="+encodeURIComponent(state.token)+(f?"&current="+encodeURIComponent(f):""));
-    const d=await r.json(); if(!d.ok) return;
+    const d=await api.get("sidebar", f ? {current:f} : {}); if(!d.ok) return;
     state.sb={ queue:d.queue||[], history:d.history||[], pinned:d.pinned||[], favorites:d.favorites||[] };
     renderSidebar();
     // 磁碟上的文件或註解檔被別處改了 → 提示重新載入（自己有寫入在途/待存時不比，免得誤報）
@@ -793,13 +808,11 @@ function renderSidebar(){
 }
 async function toggleFavorite(p){                  // ⭐ 點星 → 切換收藏 → 重新整理清單
   const on=!state.favPaths.has(p);
-  try{ await fetch("/api/favorite",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({path:p, token:state.token, on})}); }catch(e){}
+  try{ await api.post("favorite", {path:p, on}); }catch(e){}
   loadSidebar();
 }
 async function dequeue(p){
-  try{ await fetch("/api/dequeue",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({path:p, token:state.token})}); }catch(e){}
+  try{ await api.post("dequeue", {path:p}); }catch(e){}
   loadSidebar();
 }
 $("#navRefresh").addEventListener("click",loadSidebar);
@@ -839,7 +852,7 @@ $("#toTop").addEventListener("click",()=>$("#doc").scrollTo({top:0, behavior:"sm
   await initLocales();                     // 先載語言,後續 render 才有正確字串
   loadSidebar();
   setInterval(loadSidebar, 4000);          // 輪詢:Agent 新推送會自動冒進「本次待審」
-  const file=p.get("file");
+  const file=await api.initialFile();      // 本機：網址的 ?file=；Artifact：最近推送的那一份
   if(file) loadFile(file);
 })();
 window.addEventListener("beforeunload",e=>{ if(state.dirty){ e.preventDefault(); e.returnValue="x"; } });

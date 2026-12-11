@@ -4,42 +4,42 @@
 - [ ] 1.2 從 Remote Control 的遠端 session，用遠端電腦的路徑 `upload_asset` 上傳成功；另測系統暫存資料夾（工作資料夾以外）的檔案能不能上傳
 - [ ] 1.3 多檔 Artifact：`index.html` 用相對路徑載入 `reviewer.css`、`reviewer.js`、`reviewer-diff.js`、`reviewer-artifact.js`、`locales/*.json` 都成功
 - [ ] 1.4 頁面從 CDN 載入固定版本、附 integrity 的流程圖套件成功；被擋時頁面其餘部分照常運作
-- [ ] 1.5 用 `publish_files` 對同一個 Artifact 改版發佈後，能力宣告與資料庫內容都還在
+- [x] 1.5 用 `publish_files` 對同一個 Artifact 改版發佈後，能力宣告與資料庫內容都還在
 - [ ] 1.6 資料庫往返：頁面寫入 `null`、空字串、巢狀物件、中文、emoji、不換行空白、換行，AI 用 `db_get`／`db_list` 讀回的值不變、沒有多出平台附加的欄位，兩邊用 `canonicalJSON` 算出的檢查碼相同
 - [ ] 1.7 內嵌框架：在 desktop app 的 Artifact 窗格與一般瀏覽器各測一次 `confirm`、`alert`、`prompt`、`navigator.clipboard.writeText`、下載、`localStorage`、`crypto.subtle`
 - [ ] 1.8 把 1.1～1.7 的結果寫進 design 的 Risks；有不成立的項目，先照 Risks 的退路改 design 與 specs 再往下做
 
 ## 2. 先鎖住伺服器行為，再搬共用模組
 
-- [ ] 2.1 寫 `server.cjs` 的行為測試（在暫存資料夾起伺服器）：`/api/file`、`/api/save`（正常、`base` 不符回 409 `conflict`、審閱紀錄檔壞掉回 409 `corrupt`、有無 `generalComment` 鍵）、`/api/review`（標記、取消、`stale`）、`/api/sidebar`
-- [ ] 2.2 新增 `sidecar.cjs`：從 `server.cjs` 搬出 `sidecarOf`、`readSidecar`、`writeSidecar`、`hashOf`，`server.cjs` 改為引用；2.1 的測試不改一行仍全數通過
-- [ ] 2.3 審閱紀錄檔的寫入改成「先寫同資料夾的暫存檔再改名」，失敗時刪掉暫存檔；`review` 沒有要改時不傳 `undefined`；加測試
-- [ ] 2.4 `reviewer-diff.js` 新增並匯出 `canonicalJSON`；測試鍵排序（含大小寫與非 ASCII 鍵）、巢狀物件、陣列順序不變、`null`、中文、emoji、不換行空白、換行
-- [ ] 2.5 檢查碼（版本檢查碼、`sum`、`fieldSums`）的 Node 版放進 CLI 用的模組；準備一組測試資料，Node 版與瀏覽器版（4.5 的無頭瀏覽器裡跑）算出的值相同
-- [ ] 2.6 `.github/workflows/publish.yml` 在 `npm publish` 前先跑 `npm test`
+- [x] 2.1 寫 `server.cjs` 的行為測試（在暫存資料夾起伺服器）：`/api/file`、`/api/save`（正常、`base` 不符回 409 `conflict`、審閱紀錄檔壞掉回 409 `corrupt`、有無 `generalComment` 鍵）、`/api/review`（標記、取消、`stale`）、`/api/sidebar`
+- [x] 2.2 新增 `sidecar.cjs`：從 `server.cjs` 搬出 `sidecarOf`、`readSidecar`、`writeSidecar`、`hashOf`，`server.cjs` 改為引用；2.1 的測試不改一行仍全數通過
+- [x] 2.3 審閱紀錄檔的寫入改成「先寫同資料夾的暫存檔再改名」，失敗時刪掉暫存檔；`review` 沒有要改時不傳 `undefined`；加測試
+- [x] 2.4 `reviewer-diff.js` 新增並匯出 `canonicalJSON`；測試鍵排序（含大小寫與非 ASCII 鍵）、巢狀物件、陣列順序不變、`null`、中文、emoji、不換行空白、換行
+- [x] 2.5 檢查碼（版本檢查碼、`sum`、`fieldSums`）的 Node 版放進 CLI 用的模組；準備一組測試資料，Node 版與瀏覽器版（4.5 的無頭瀏覽器裡跑）算出的值相同
+- [x] 2.6 `.github/workflows/publish.yml` 在 `npm publish` 前先跑 `npm test`
 
 ## 3. 指令
 
-- [ ] 3.1 `bin/md-reviewer.js` 讀 `~/.md-reviewer/config.json`：讀不懂時列出路徑與錯誤並以非零結束；沒有這個檔案、或 `reviewIn` 不是 `"artifact"` 時，行為與輸出跟現在完全一樣
-- [ ] 3.2 `--artifact-use <slug> <url>`：只改 `artifact` 欄位，其他欄位原樣保留；檔案不存在時建立
-- [ ] 3.3 Artifact 模式的推送：`docId`（真實路徑、Windows 轉小寫）、推送包欄位、寫到系統暫存資料夾的 `md-reviewer-artifact/`、審閱紀錄檔讀不懂就拒絕、印一行 JSON（含 `record` 與 `next`）；沒給檔案時印 Artifact 網址
-- [ ] 3.4 `--artifact-pull`：不讀不寫 Artifact，印一行 JSON（`docId`、集合、`limit`、匯出檔路徑與範本、`next`）；不是 Artifact 模式時回 `"mode": "browser"`
-- [ ] 3.5 `--artifact-import`：文件代號不符或審閱紀錄檔讀不懂就整批拒絕；檢查碼不符的項目跳過並列出不符的欄位；逐筆三方比對（套用、已套用、衝突），重複的註解 id 算衝突；`--take` 指定的項目強制套用
-- [ ] 3.6 匯入的寫入：改過的原位取代、新增的依 `createdAt` 附在後面、刪除的移除，每則經 `annToSave`；`generalComment` 空白時移除；`review` 照修改寫入或移除；沒有可套用的項目時不碰檔案；印一行 JSON，全部套用或已套用時結束碼 0，有跳過時 2
+- [x] 3.1 `bin/md-reviewer.js` 讀 `~/.md-reviewer/config.json`：讀不懂時列出路徑與錯誤並以非零結束；沒有這個檔案、或 `reviewIn` 不是 `"artifact"` 時，行為與輸出跟現在完全一樣
+- [x] 3.2 `--artifact-use <slug> <url>`：只改 `artifact` 欄位，其他欄位原樣保留；檔案不存在時建立
+- [x] 3.3 Artifact 模式的推送：`docId`（真實路徑、Windows 轉小寫）、推送包欄位、寫到系統暫存資料夾的 `md-reviewer-artifact/`、審閱紀錄檔讀不懂就拒絕、印一行 JSON（含 `record` 與 `next`）；沒給檔案時印 Artifact 網址
+- [x] 3.4 `--artifact-pull`：不讀不寫 Artifact，印一行 JSON（`docId`、集合、`limit`、匯出檔路徑與範本、`next`）；不是 Artifact 模式時回 `"mode": "browser"`
+- [x] 3.5 `--artifact-import`：文件代號不符或審閱紀錄檔讀不懂就整批拒絕；檢查碼不符的項目跳過並列出不符的欄位；逐筆三方比對（套用、已套用、衝突），重複的註解 id 算衝突；`--take` 指定的項目強制套用
+- [x] 3.6 匯入的寫入：改過的原位取代、新增的依 `createdAt` 附在後面、刪除的移除，每則經 `annToSave`；`generalComment` 空白時移除；`review` 照修改寫入或移除；沒有可套用的項目時不碰檔案；印一行 JSON，全部套用或已套用時結束碼 0，有跳過時 2
 - [ ] 3.7 `--artifact-page <資料夾>`：由 `reviewer.html` 產生 `index.html`（在 `reviewer.js` 前插入 `reviewer-artifact.js`、`<body>` 加 `mdr-artifact`，不刪任何元素），複製其餘頁面檔與 `locales/`，產生 `locales/_index.json`，把套件版本寫進 `reviewer-artifact.js`；不含 `vendor/`
-- [ ] 3.8 `usage()` 說明新選項；`--hook` 印出的文字加上 Artifact 模式的說明
-- [ ] 3.9 測試：
+- [x] 3.8 `usage()` 說明新選項；`--hook` 印出的文字加上 Artifact 模式的說明
+- [x] 3.9 測試：
   - 推送包：沒有審閱紀錄檔、有既有註解、壞檔、大小寫不同的路徑得到相同 `docId`、推送包的指紋跟伺服器算的相同
   - 匯入：一般情況、沒有修改時不碰檔案、匯入兩次、抄錯一個字、文件代號不符、推送後別處改過（衝突）、`--take`、壞檔（含 `--take`）、未知欄位保留、`review` 保留、`review` 標記與取消、其它意見清空、重複 id
   - `--artifact-pull` 與 `--artifact-use` 的輸出與檔案內容
 
 ## 4. 審閱器的資料來源介面（reviewer.js）
 
-- [ ] 4.1 把 `reviewer.js` 的 8 處 `fetch` 收進 `api.get(path, params)`／`api.post(path, body)`；HTTP 版送出的請求、處理的回應與現在完全一樣；有 `window.MDRApi` 時改用它
-- [ ] 4.2 流程圖套件網址與第一份要開的文件改由 `api` 提供（取代直接寫死的 `"/vendor/mermaid.min.js"` 與讀 `?file=`）
-- [ ] 4.3 加靜態檢查進 `npm test`：HTTP 版 `api` 以外的程式碼不得出現 `fetch(` 與 `"/api/`
-- [ ] 4.4 `reviewer.css` 加 `.mdr-artifact` 的隱藏規則：檔案瀏覽按鈕、路徑列、收藏、過往紀錄、全域文件、移出待審按鈕
-- [ ] 4.5 本機模式回歸（無頭瀏覽器）：開檔、加註、改分類、解決、其它意見、標記完成（含有待辦時的確認）、409 衝突提示、磁碟已改提示、語系切換、流程圖
+- [x] 4.1 把 `reviewer.js` 的 8 處 `fetch` 收進 `api.get(path, params)`／`api.post(path, body)`；HTTP 版送出的請求、處理的回應與現在完全一樣；有 `window.MDRApi` 時改用它
+- [x] 4.2 流程圖套件網址與第一份要開的文件改由 `api` 提供（取代直接寫死的 `"/vendor/mermaid.min.js"` 與讀 `?file=`）
+- [x] 4.3 加靜態檢查進 `npm test`：HTTP 版 `api` 以外的程式碼不得出現 `fetch(` 與 `"/api/`
+- [x] 4.4 `reviewer.css` 加 `.mdr-artifact` 的隱藏規則：檔案瀏覽按鈕、路徑列、收藏、過往紀錄、全域文件、移出待審按鈕
+- [x] 4.5 本機模式回歸（無頭瀏覽器）：開檔、加註、改分類、解決、其它意見、標記完成（含有待辦時的確認）、409 衝突提示、磁碟已改提示、語系切換、流程圖
 
 ## 5. Artifact 頁面（reviewer-artifact.js）
 
