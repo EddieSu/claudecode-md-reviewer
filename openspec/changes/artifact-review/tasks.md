@@ -70,13 +70,14 @@
 
 ## 7. 文件與發佈
 
-- [ ] 7.1 新增 `docs/adr/0005-…`：遠端 session 的審閱經 claude.ai Artifact（跟 ADR-0001、0002 的關係、否決的做法）
-- [ ] 7.2 `GLOSSARY.md` 加術語：推送包、文件代號、修改紀錄、版本檢查碼、Artifact 審閱頁
-- [ ] 7.3 `README.md`、`README.zh-Hant.md`：Artifact 模式的用途、設定、資料會存到 claude.ai、讀回與衝突處理、給 AI 的指示片段
-- [ ] 7.4 規格書：新增 `docs/spec-book/plain/artifact-review.md`；修正 `overview.md` 與 `README.md` 裡「沒有資料庫」的說法
-- [ ] 7.5 `package.json` 的 `files` 加 `sidecar.cjs`、`reviewer-artifact.js`；版本升到 0.9.0；`CHANGELOG.md`
+- [x] 7.1 新增 `docs/adr/0005-…`：遠端 session 的審閱經 claude.ai Artifact（跟 ADR-0001、0002 的關係、否決的做法）
+- [x] 7.2 `GLOSSARY.md` 加術語：推送包、文件代號、修改紀錄、版本檢查碼、Artifact 審閱頁
+- [x] 7.3 `README.md`、`README.zh-Hant.md`：Artifact 模式的用途、設定、資料會存到 claude.ai、讀回與衝突處理、給 AI 的指示片段
+- [x] 7.4 規格書：新增 `docs/spec-book/plain/artifact-review.md`；修正 `overview.md` 與 `README.md` 裡「沒有資料庫」的說法
+  - 歸檔這個變更時，把 `artifact-review` 加進 `docs/spec-book/book.yaml`（模組「在遠端 session 審閱」），再跑規格書產生器的 `lock`。產生器只讀 `openspec/specs/`，歸檔前列進去會被擋下。
+- [x] 7.5 `package.json` 的 `files` 加 `sidecar.cjs`、`reviewer-artifact.js`；版本升到 0.9.0；`CHANGELOG.md`
 - [ ] 7.6 `claude-config` repo 的 `skills/md-reviewer/SKILL.md` 補推送、讀回與兩階段規則，走它自己的分支與 PR
-- [ ] 7.7 `openspec validate --strict` 通過、`npm test` 通過、`npm pack` 內容符合 `packaging-distribution`
+- [x] 7.7 `openspec validate --strict` 通過、`npm test` 通過、`npm pack` 內容符合 `packaging-distribution`
 
 ---
 🤖 claude-opus-5-5 · effort: xhigh · 2026-12-10
