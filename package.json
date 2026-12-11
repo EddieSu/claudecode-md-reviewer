@@ -29,7 +29,7 @@
   "scripts": {
     "start": "node bin/md-reviewer.js",
     "demo": "node bin/md-reviewer.js DEMO.md",
-    "test": "node test/diff.test.cjs && node test/sidecar.test.cjs && node test/server.test.cjs"
+    "test": "node test/diff.test.cjs && node test/sidecar.test.cjs && node test/server.test.cjs && node test/artifact.test.cjs"
   },
   "keywords": [
     "markdown",
