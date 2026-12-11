@@ -16,6 +16,7 @@
     "reviewer.css",
     "reviewer.js",
     "reviewer-diff.js",
+    "reviewer-artifact.js",
     "pins.example.json",
     "README.md",
     "README.zh-Hant.md",

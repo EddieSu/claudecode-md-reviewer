@@ -26,7 +26,7 @@
 - [x] 3.4 `--artifact-pull`：不讀不寫 Artifact，印一行 JSON（`docId`、集合、`limit`、匯出檔路徑與範本、`next`）；不是 Artifact 模式時回 `"mode": "browser"`
 - [x] 3.5 `--artifact-import`：文件代號不符或審閱紀錄檔讀不懂就整批拒絕；檢查碼不符的項目跳過並列出不符的欄位；逐筆三方比對（套用、已套用、衝突），重複的註解 id 算衝突；`--take` 指定的項目強制套用
 - [x] 3.6 匯入的寫入：改過的原位取代、新增的依 `createdAt` 附在後面、刪除的移除，每則經 `annToSave`；`generalComment` 空白時移除；`review` 照修改寫入或移除；沒有可套用的項目時不碰檔案；印一行 JSON，全部套用或已套用時結束碼 0，有跳過時 2
-- [ ] 3.7 `--artifact-page <資料夾>`：由 `reviewer.html` 產生 `index.html`（在 `reviewer.js` 前插入 `reviewer-artifact.js`、`<body>` 加 `mdr-artifact`，不刪任何元素），複製其餘頁面檔與 `locales/`，產生 `locales/_index.json`，把套件版本寫進 `reviewer-artifact.js`；不含 `vendor/`
+- [x] 3.7 `--artifact-page <資料夾>`：由 `reviewer.html` 產生 `index.html`（在 `reviewer.js` 前插入 `reviewer-artifact.js`、`<body>` 加 `mdr-artifact`，不刪任何元素），複製其餘頁面檔與 `locales/`，產生 `locales/_index.json`，把套件版本寫進 `reviewer-artifact.js`；不含 `vendor/`
 - [x] 3.8 `usage()` 說明新選項；`--hook` 印出的文字加上 Artifact 模式的說明
 - [x] 3.9 測試：
   - 推送包：沒有審閱紀錄檔、有既有註解、壞檔、大小寫不同的路徑得到相同 `docId`、推送包的指紋跟伺服器算的相同
@@ -43,18 +43,18 @@
 
 ## 5. Artifact 頁面（reviewer-artifact.js）
 
-- [ ] 5.1 取得資料庫與附件；資料庫還沒好或不能用時，顯示 Artifact 專用的提示；訂閱 `docs` 底下的文件清單
-- [ ] 5.2 模擬 `/api/file`：讀推送包（`format` 不是 1 時請使用者更新推送端，不顯示文件）、快照疊上修改、回傳合成版本；沒選文件時開最近推送的那份
-- [ ] 5.3 模擬 `/api/sidebar`（待審＝推送的文件、第二行主機、提示顯示真實路徑、`current` 帶最新指紋與合成版本）、`/api/locale`／`/api/locales`（讀檔、換掉待審的標題），`/api/favorite`、`/api/dequeue`、`/api/browse` 回 `{ok:true}`
-- [ ] 5.4 模擬 `/api/save`：跟自己的基準比對，寫新增、刪除、改過的註解（不算 `line`、`context`）與其它意見；每筆算 `from`、`sum`、`fieldSums`，同一項再改時 `from` 保留第一次的值；`base` 不符回 409 `conflict`
-- [ ] 5.5 模擬 `/api/review`：推送包指紋跟文件紀錄最新指紋不同時回 409 `stale`；標記與取消都寫成 `review` 修改
-- [ ] 5.6 外部變更：記住自己寫過的 `sum`，訂閱到別處的修改時合成版本加一；文件紀錄的指紋變了時，`/api/sidebar` 回新的指紋
-- [ ] 5.7 顯示尚未匯入的修改數；拿到新推送包的確定資料（不是快取）後，刪掉已經包含在快照裡的修改
-- [ ] 5.8 移除文件：確認時說明尚未匯入的數量，確認後刪修改、附件（`asset` 與 `oldAssets`）、文件紀錄
-- [ ] 5.9 版本提示：推送包的 `cliVersion` 依語意化版本比頁面新時，顯示請 AI 更新頁面的提示
-- [ ] 5.10 流程圖從固定版本、附 integrity 的 CDN 網址載入，載不到時顯示原始碼
-- [ ] 5.11 依 1.7 的結果處理被擋的功能（例如 `confirm` 被擋就換成頁面內的確認元件，兩種模式共用）
-- [ ] 5.12 新字串加進 `locales/en.json` 與 `locales/zh-Hant.json`，兩份的鍵一致
+- [x] 5.1 取得資料庫與附件；資料庫還沒好或不能用時，顯示 Artifact 專用的提示；訂閱 `docs` 底下的文件清單
+- [x] 5.2 模擬 `/api/file`：讀推送包（`format` 不是 1 時請使用者更新推送端，不顯示文件）、快照疊上修改、回傳合成版本；沒選文件時開最近推送的那份
+- [x] 5.3 模擬 `/api/sidebar`（待審＝推送的文件、第二行主機、提示顯示真實路徑、`current` 帶最新指紋與合成版本）、`/api/locale`／`/api/locales`（讀檔、換掉待審的標題），`/api/favorite`、`/api/dequeue`、`/api/browse` 回 `{ok:true}`
+- [x] 5.4 模擬 `/api/save`：跟自己的基準比對，寫新增、刪除、改過的註解（不算 `line`、`context`）與其它意見；每筆算 `from`、`sum`、`fieldSums`，同一項再改時 `from` 保留第一次的值；`base` 不符回 409 `conflict`
+- [x] 5.5 模擬 `/api/review`：推送包指紋跟文件紀錄最新指紋不同時回 409 `stale`；標記與取消都寫成 `review` 修改
+- [x] 5.6 外部變更：記住自己寫過的 `sum`，訂閱到別處的修改時合成版本加一；文件紀錄的指紋變了時，`/api/sidebar` 回新的指紋
+- [x] 5.7 顯示尚未匯入的修改數；拿到新推送包的確定資料（不是快取）後，刪掉已經包含在快照裡的修改
+- [x] 5.8 移除文件：確認時說明尚未匯入的數量，確認後刪修改、附件（`asset` 與 `oldAssets`）、文件紀錄
+- [x] 5.9 版本提示：推送包的 `cliVersion` 依語意化版本比頁面新時，顯示請 AI 更新頁面的提示
+- [x] 5.10 流程圖從固定版本、附 integrity 的 CDN 網址載入，載不到時顯示原始碼
+- [x] 5.11 依 1.7 的結果處理被擋的功能（例如 `confirm` 被擋就換成頁面內的確認元件，兩種模式共用）
+- [x] 5.12 新字串加進 `locales/en.json` 與 `locales/zh-Hant.json`，兩份的鍵一致
 
 ## 6. 端到端驗證（實際的 Artifact）
 

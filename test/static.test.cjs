@@ -37,4 +37,22 @@ t("有 window.MDRApi 時改用它", () => {
   assert.ok(/const api = window\.MDRApi \|\| httpApi;/.test(src), "找不到 `const api = window.MDRApi || httpApi;`");
 });
 
+t("reviewer.js 不用 confirm／alert／prompt（Artifact 的內嵌框架會擋掉，改用頁面內對話框）", () => {
+  const found = ["confirm(", "alert(", "prompt("].filter(f => new RegExp("(^|[^\\w.])" + f.replace("(", "\\(")).test(src));
+  assert.deepStrictEqual(found, []);
+});
+
+t("reviewer-artifact.js 設定 window.MDRApi，並留有版本位置給 --artifact-page", () => {
+  const art = fs.readFileSync(path.join(__dirname, "..", "reviewer-artifact.js"), "utf8");
+  assert.ok(art.includes("window.MDRApi = {"));
+  assert.ok(art.includes('const VERSION = "__MDR_VERSION__"'));
+});
+
+t("內建語系的鍵一致（en 與 zh-Hant）", () => {
+  const keys = f => Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, "..", "locales", f), "utf8"))).sort();
+  const en = keys("en.json"), zh = keys("zh-Hant.json");
+  assert.deepStrictEqual(en.filter(k => !zh.includes(k)), [], "zh-Hant 缺少的鍵");
+  assert.deepStrictEqual(zh.filter(k => !en.includes(k)), [], "en 缺少的鍵");
+});
+
 console.log(n + " tests passed");

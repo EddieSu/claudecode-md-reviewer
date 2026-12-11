@@ -100,6 +100,17 @@
     <div id="mmStage" class="mm-stage"><div id="mmCanvas" class="mm-canvas"></div></div>
   </div>
 
+<dialog id="dlg" class="dlg" aria-labelledby="dlgMsg">
+    <form method="dialog">
+      <p id="dlgMsg"></p>
+      <textarea id="dlgText" readonly hidden></textarea>
+      <div class="row">
+        <button id="dlgCancel" value="cancel" data-i18n="dlg.cancel">Cancel</button>
+        <button id="dlgOk" value="ok" class="primary" autofocus data-i18n="dlg.ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+
 <script src="reviewer-diff.js"></script>
 <script src="reviewer.js"></script>
 </body>

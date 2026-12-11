@@ -255,6 +255,28 @@ try {
     assert.strictEqual(s.file, "new.md"); assert.strictEqual(s.schema, 1); assert.ok(s.updatedAt);
   });
 
+  t("--artifact-page：由 reviewer.html 產生 index.html、複製頁面檔與語系、寫入版本；不含 vendor", () => {
+    const out = path.join(ROOT, "page");
+    const r = run("--artifact-page", out);
+    assert.strictEqual(r.code, 0, r.err);
+    const pkg = require("../package.json");
+    const src = fs.readFileSync(path.join(__dirname, "..", "reviewer.html"), "utf8");
+    const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
+    const tags = s => (s.match(/<[a-z][^>]*>/gi) || []).filter(x => !/^<(script|body)\b/i.test(x));
+    assert.deepStrictEqual(tags(html), tags(src), "除了 script 與 body，元素一個都不能少");
+    assert.match(html, /<body[^>]*class="mdr-artifact"/);
+    const order = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(order, ["reviewer-diff.js", "reviewer-artifact.js", "reviewer.js"]);
+    for (const f of ["reviewer.css", "reviewer.js", "reviewer-diff.js"])
+      assert.strictEqual(fs.readFileSync(path.join(out, f), "utf8"), fs.readFileSync(path.join(__dirname, "..", f), "utf8"), f + " 要原樣複製");
+    const art = fs.readFileSync(path.join(out, "reviewer-artifact.js"), "utf8");
+    assert.ok(!art.includes("__MDR_VERSION__") && art.includes(`const VERSION = "${pkg.version}"`));
+    const codes = fs.readdirSync(path.join(__dirname, "..", "locales")).filter(f => /^[A-Za-z][\w-]*\.json$/.test(f)).map(f => f.slice(0, -5)).sort();
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(out, "locales", "_index.json"), "utf8")).map(l => l.code), codes);
+    assert.ok(!fs.existsSync(path.join(out, "vendor")));
+    assert.deepStrictEqual(r.json.files.slice().sort(), fs.readdirSync(out, { recursive: true }).filter(f => !fs.statSync(path.join(out, f)).isDirectory()).map(f => f.split(path.sep).join("/")).sort());
+  });
+
   console.log(n + " tests passed");
 } finally {
   fs.rmSync(ROOT, { recursive: true, force: true });

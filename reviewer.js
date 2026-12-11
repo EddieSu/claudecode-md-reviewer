@@ -642,9 +642,9 @@ async function setReview(done){
 }
 $("#btnDone").addEventListener("click", async()=>{
   if(!state.file || state.blocked) return;
-  if(reviewState()==="done"){ if(confirm(t("done.confirmUndo"))) setReview(false); return; }
+  if(reviewState()==="done"){ if(await ask(t("done.confirmUndo"))) setReview(false); return; }
   const open=state.annotations.filter(a=>MDRDiff.isTodo(a)).length;   // 只算待辦，「同意」不算
-  if(open && !confirm(t("done.confirmOpen",{n:open}))) return;
+  if(open && !(await ask(t("done.confirmOpen",{n:open})))) return;
   if(await setReview(true)) dequeue(state.file);  // 完成了就不再是「本次待審」
 });
 
@@ -657,6 +657,20 @@ function renderNotice(){                           // 常駐（壞檔/衝突/磁
   n.style.display = msg ? "" : "none";
   n.innerHTML = !msg ? "" : escapeHtml(msg)+(key?' <button data-act="reload">'+escapeHtml(t(state.blocked?"notice.reloadPlain":"notice.reload"))+'</button>':"");
 }
+/* 頁面內對話框：取代 confirm／alert／prompt（Artifact 的內嵌框架會擋掉瀏覽器內建的對話框），兩種模式共用 */
+function dialog(msg, text, confirming){            // 回傳 Promise：按「確定」為 true；取消、Esc 為 false
+  const d=$("#dlg"), ta=$("#dlgText");
+  $("#dlgMsg").textContent=msg; $("#dlgCancel").hidden=!confirming;
+  ta.hidden=text==null; ta.value=text==null?"":text;
+  d.returnValue="";
+  return new Promise(resolve=>{
+    d.addEventListener("close",()=>resolve(d.returnValue==="ok"),{once:true});
+    d.showModal();
+    if(text!=null){ ta.focus(); ta.select(); }
+  });
+}
+function ask(msg){ return dialog(msg, null, true); }          // 取代 confirm
+function tell(msg, text){ return dialog(msg, text, false); }  // 取代 alert；帶 text 時取代 prompt（顯示可選取的文字）
 function flash(msg){ state.flash=msg; renderNotice(); clearTimeout(flash.t); flash.t=setTimeout(()=>{ state.flash=""; renderNotice(); },6000); }
 $("#notice").addEventListener("click",e=>{ if(e.target.dataset.act==="reload" && state.file) loadFile(state.file); });
 
@@ -700,7 +714,7 @@ $("#btnExport").addEventListener("click",()=>{
 });
 $("#btnCopy").addEventListener("click",async()=>{
   const gc=state.generalComment.trim();
-  if(!state.annotations.length && !gc){ alert(t("msg.noAnnotations")); return; }
+  if(!state.annotations.length && !gc){ tell(t("msg.noAnnotations")); return; }
   const byLine=(a,b)=>a.line-b.line, K=MDRDiff.kindOf, nm=a=>"【"+t("kind."+K(a)+".name")+"】";
   const open=state.annotations.filter(a=>MDRDiff.isTodo(a)).sort(byLine);                     // 有編號的待辦
   const agree=state.annotations.filter(a=>a.status!=="resolved" && K(a)==="agree").sort(byLine);   // 「同意」另列、不編號
@@ -715,7 +729,7 @@ $("#btnCopy").addEventListener("click",async()=>{
   if(agree.length){ out+=t("copy.agreeSection")+agree.map(a=>"- L"+a.line+"「"+a.quote+"」"+mk(a)+arrow(a)).join("\n")+"\n"+(done.length?"\n":""); }
   if(done.length){ out+=t("copy.resolvedSection")+done.map(a=>"- L"+a.line+nm(a)+"「"+a.quote+"」"+mk(a)+arrow(a)).join("\n")+"\n"; }
   try{ await navigator.clipboard.writeText(out); $("#btnCopy").textContent=t("bar.copied"); setTimeout(()=>$("#btnCopy").textContent=t("bar.copy"),1500); }
-  catch(e){ prompt(t("msg.copyFail"),out); }
+  catch(e){ tell(t("msg.copyFail"),out); }
 });
 
 /* ───────────────────────── left list (待審佇列 + 過往紀錄) ───────────────────────── */
@@ -766,7 +780,7 @@ function navItem(e, kind){
   const star    = '<span class="navstar'+(faved?' on':'')+'" data-act="fav" title="'+escapeHtml(faved?t("nav.unfavTitle"):t("nav.favTitle"))+'">'+(faved?'★':'☆')+'</span>';
   const subtxt  = e.tag ? (e.dir && e.dir!==e.tag ? e.dir+" · "+e.tag : e.tag) : (e.dir||"");
   const sub     = subtxt ? '<div class="sub">'+escapeHtml(subtxt)+'</div>' : '';
-  row.title=e.path;
+  row.title=e.title||e.path;                      // Artifact 版的 path 是文件代號，title 放真正的路徑
   row.innerHTML='<div class="row1"><span class="nm">📄 '+escapeHtml(e.name)+'</span>'+badge+unread+dismiss+star+'</div>'+sub;
   row.addEventListener("click",ev=>{
     if(ev.target.dataset.act==="dismiss"){ ev.stopPropagation(); dequeue(e.path); return; }
