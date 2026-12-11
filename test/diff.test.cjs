@@ -207,4 +207,16 @@ t("sumText／versionValue／changeValue：綁文件代號；註解帶 id，其�
   assert.deepStrictEqual(D.changeValue({ v:1, type:"annotation", id:"x", data:null, from:null }), { type:"annotation", id:"x", data:null, from:null });
 });
 
+t("foldSpaces：Unicode 空白類裡一般空白與全形空白以外的都換成一般空白；其餘字元、鍵名、非字串照舊", ()=>{
+  const c=cp=>String.fromCodePoint(cp);
+  for(const cp of [0xa0,0x1680,0x2000,0x2002,0x2009,0x200a,0x202f,0x205f]) assert.strictEqual(D.foldSpaces("a"+c(cp)+"b"), "a b", cp.toString(16));
+  const keep="全形"+c(0x3000)+"空白、零寬"+c(0x200b)+c(0x200d)+c(0xfeff)+"、換行\n\r\t👨‍👩‍👧";
+  assert.strictEqual(D.foldSpaces(keep), keep);
+  const key="k"+c(0xa0);
+  const v={ [key]:"x"+c(0xa0), n:null, b:true, x:1.5, a:["y"+c(0x2009), { q:c(0x202f) }], ctx:{ block:"p"+c(0xa0)+"q", prev:null } };
+  assert.deepStrictEqual(D.foldSpaces(v), { [key]:"x ", n:null, b:true, x:1.5, a:["y ", { q:" " }], ctx:{ block:"p q", prev:null } });
+  assert.strictEqual(D.foldSpaces(null), null);
+  assert.strictEqual(D.foldSpaces(undefined), undefined);
+});
+
 console.log(`\n${n} checks passed`);

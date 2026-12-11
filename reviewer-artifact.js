@@ -90,8 +90,8 @@ function snapItem(bundle, ch){                     // 推送包快照裡跟這�
 }
 function inSnapshot(bundle, ch){                   // 這筆修改是否已經包含在推送包裡（＝已匯入、重推過）
   const v = snapItem(bundle, ch);
-  if (ch.type === "annotation") return ch.data === null ? !v : !!v && sameAnn(D.annToSave(ch.data), v);
-  if (ch.type === "general") return blank(v.text) === blank(ch.data && ch.data.text);
+  if (ch.type === "annotation") return ch.data === null ? !v : !!v && sameAnn(D.foldSpaces(D.annToSave(ch.data)), D.foldSpaces(v));   // 修改寫入時換過特殊空白
+  if (ch.type === "general") return blank(D.foldSpaces(v.text)) === blank(D.foldSpaces(ch.data && ch.data.text));
   return D.canonicalJSON(v) === D.canonicalJSON(ch.data == null ? null : ch.data);
 }
 function overlay(bundle, changes){                 // 快照疊上修改 → 畫面內容
@@ -183,7 +183,7 @@ async function writeChange(type, id, data){        // 寫一筆修改（決策 4
     const v = snapItem(c.bundle, { type, id });
     from = (type === "annotation" && !v) ? null : await sumOf(docId, D.versionValue(type, id, v === undefined ? null : v));
   }
-  const ch = { v: 1, type, data: plain(data), from };
+  const ch = { v: 1, type, data: D.foldSpaces(plain(data)), from };   // 特殊空白先換掉，AI 才抄得對（design 的 Risks）
   if (type === "annotation") ch.id = id;
   ch.sum = await sumOf(docId, D.changeValue(ch));
   ch.fieldSums = {};
@@ -206,12 +206,12 @@ async function save(body){
       if (!a || typeof a.id !== "string" || seen.has(a.id)) continue;
       seen.add(a.id);
       const clean = plain(D.annToSave(a)), was = c.base.anns.get(a.id);
-      if (!was || !sameAnn(clean, was)) await writeChange("annotation", a.id, clean);
+      if (!was || !sameAnn(D.foldSpaces(clean), D.foldSpaces(was))) await writeChange("annotation", a.id, clean);   // 只差空白種類不算改過
     }
     for (const id of [...c.base.anns.keys()]) if (!seen.has(id)) await writeChange("annotation", id, null);
     if ("generalComment" in body) {
       const text = typeof body.generalComment === "string" ? body.generalComment : "";
-      if (blank(text) !== blank(c.base.general)) await writeChange("general", null, { text });
+      if (blank(D.foldSpaces(text)) !== blank(D.foldSpaces(c.base.general))) await writeChange("general", null, { text });
     }
   } catch (e) { renderBar(); return { ok:false, error: errText(e) }; }
   renderBar();

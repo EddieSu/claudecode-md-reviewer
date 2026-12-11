@@ -1,13 +1,16 @@
 ## 1. 先驗證平台行為（不成立就回頭改 design）
 
-- [ ] 1.1 在實測 Artifact 宣告 `assets`，用 `upload_asset` 上傳一個 JSON 推送包，頁面用 `fetch("/_blob/"+id)` 讀得到完整內容
+- [x] 1.1 在實測 Artifact 宣告 `assets`，用 `upload_asset` 上傳一個 JSON 推送包，頁面用 `fetch("/_blob/"+id)` 讀得到完整內容
 - [ ] 1.2 從 Remote Control 的遠端 session，用遠端電腦的路徑 `upload_asset` 上傳成功；另測系統暫存資料夾（工作資料夾以外）的檔案能不能上傳
-- [ ] 1.3 多檔 Artifact：`index.html` 用相對路徑載入 `reviewer.css`、`reviewer.js`、`reviewer-diff.js`、`reviewer-artifact.js`、`locales/*.json` 都成功
-- [ ] 1.4 頁面從 CDN 載入固定版本、附 integrity 的流程圖套件成功；被擋時頁面其餘部分照常運作
+  - 2026-12-11：本機 desktop app session 從工作資料夾與系統暫存資料夾上傳都成功；經 Remote Control 的部分跟 6.2 一起測。
+- [x] 1.3 多檔 Artifact：`index.html` 用相對路徑載入 `reviewer.css`、`reviewer.js`、`reviewer-diff.js`、`reviewer-artifact.js`、`locales/*.json` 都成功
+- [x] 1.4 頁面從 CDN 載入固定版本、附 integrity 的流程圖套件成功；被擋時頁面其餘部分照常運作
 - [x] 1.5 用 `publish_files` 對同一個 Artifact 改版發佈後，能力宣告與資料庫內容都還在
-- [ ] 1.6 資料庫往返：頁面寫入 `null`、空字串、巢狀物件、中文、emoji、不換行空白、換行，AI 用 `db_get`／`db_list` 讀回的值不變、沒有多出平台附加的欄位，兩邊用 `canonicalJSON` 算出的檢查碼相同
+- [x] 1.6 資料庫往返：頁面寫入 `null`、空字串、巢狀物件、中文、emoji、不換行空白、換行，AI 用 `db_get`／`db_list` 讀回的值不變、沒有多出平台附加的欄位，兩邊用 `canonicalJSON` 算出的檢查碼相同
 - [ ] 1.7 內嵌框架：在 desktop app 的 Artifact 窗格與一般瀏覽器各測一次 `confirm`、`alert`、`prompt`、`navigator.clipboard.writeText`、下載、`localStorage`、`crypto.subtle`
+  - 2026-12-11：desktop app 窗格已測（結果在 design 的 Risks）；一般瀏覽器待補。
 - [ ] 1.8 把 1.1～1.7 的結果寫進 design 的 Risks；有不成立的項目，先照 Risks 的退路改 design 與 specs 再往下做
+  - 2026-12-11：1.1～1.6 與 1.7 的窗格結果已寫入。新發現 AI 抄寫會把特殊空白變成一般空白，使用者選擇「頁面寫入修改前先換成一般空白」：spec 與頁面已改（`foldSpaces`），並重新發佈。一般瀏覽器的 1.7 結果補上後再勾。
 
 ## 2. 先鎖住伺服器行為，再搬共用模組
 
@@ -60,9 +63,9 @@
 
 - [x] 6.1 照 skill 的步驟第一次設定：產生頁面、整份讀過、發佈成「MD Reviewer」、宣告能力、`--artifact-use`
 - [ ] 6.2 第二台電腦設定時找到既有的 Artifact 並記錄，不另外發佈
-- [ ] 6.3 遠端電腦推一份有既有註解的文件：主力電腦看得到既有註解，資料庫裡沒有任何修改
-- [ ] 6.4 在頁面加註（含跨段選取與流程圖）、改分類、解決、寫其它意見、標記完成；遠端 `--artifact-pull` 加 `--artifact-import` 後結束碼 0，本機審閱器開得起來、內容一致
-- [ ] 6.5 修改文件後重推：重新定位不產生修改；已匯入的修改被清掉，尚未匯入數為 0
+- [x] 6.3 遠端電腦推一份有既有註解的文件：主力電腦看得到既有註解，資料庫裡沒有任何修改
+- [x] 6.4 在頁面加註（含跨段選取與流程圖）、改分類、解決、寫其它意見、標記完成；遠端 `--artifact-pull` 加 `--artifact-import` 後結束碼 0，本機審閱器開得起來、內容一致
+- [x] 6.5 修改文件後重推：重新定位不產生修改；已匯入的修改被清掉，尚未匯入數為 0
 - [ ] 6.6 衝突：推送後在遠端用本機審閱器改同一則註解，匯入回報衝突且不套用；使用者選 Artifact 版後 `--take` 套用成功
 - [ ] 6.7 兩個視窗：B 改、A 再存被拒並提示重新載入；AI 推新版時頁面提示文件已改
 - [ ] 6.8 移除文件後重推；在 desktop app 窗格與一般瀏覽器各走一次 6.4

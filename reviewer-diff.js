@@ -211,8 +211,17 @@ function sumText(docId, value){ return String(docId)+"\n"+canonicalJSON(value); 
 function versionValue(type, id, data){ return type==="annotation" ? { type, id, data } : { type, data }; }
 // 修改紀錄 sum 涵蓋的欄位。
 function changeValue(ch){ return ch.type==="annotation" ? { type:ch.type, id:ch.id, data:ch.data, from:ch.from } : { type:ch.type, data:ch.data, from:ch.from }; }
+// Artifact 頁面寫入修改前用：AI 抄寫時會把這些空白抄成一般空白（實測），檢查碼就對不上。
+// 範圍是 Unicode 空白類（Zs）裡一般空白與全形空白（U+3000，抄得正確）以外的字元；只換字串的值，不動鍵名。
+const ODD_SPACES=/[\u00a0\u1680\u2000-\u200a\u202f\u205f]/g;
+function foldSpaces(v){
+  if(typeof v==="string") return v.replace(ODD_SPACES," ");
+  if(Array.isArray(v)) return v.map(foldSpaces);
+  if(v && typeof v==="object"){ const o={}; for(const k of Object.keys(v)) o[k]=foldSpaces(v[k]); return o; }
+  return v;
+}
 
 const api = { normText, key, sim, typeOf, contextAt, reanchor, textDiff, locateQuote, KINDS, kindOf, isTodo, newAnnotation, annToSave,
-  canonicalJSON, sumText, versionValue, changeValue };
+  canonicalJSON, sumText, versionValue, changeValue, foldSpaces };
 if(typeof module!=="undefined" && module.exports) module.exports=api; else root.MDRDiff=api;
 })(typeof window!=="undefined" ? window : this);
