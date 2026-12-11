@@ -58,7 +58,7 @@
 
 ## 6. 端到端驗證（實際的 Artifact）
 
-- [ ] 6.1 照 skill 的步驟第一次設定：產生頁面、整份讀過、發佈成「MD Reviewer」、宣告能力、`--artifact-use`
+- [x] 6.1 照 skill 的步驟第一次設定：產生頁面、整份讀過、發佈成「MD Reviewer」、宣告能力、`--artifact-use`
 - [ ] 6.2 第二台電腦設定時找到既有的 Artifact 並記錄，不另外發佈
 - [ ] 6.3 遠端電腦推一份有既有註解的文件：主力電腦看得到既有註解，資料庫裡沒有任何修改
 - [ ] 6.4 在頁面加註（含跨段選取與流程圖）、改分類、解決、寫其它意見、標記完成；遠端 `--artifact-pull` 加 `--artifact-import` 後結束碼 0，本機審閱器開得起來、內容一致
@@ -76,7 +76,7 @@
 - [x] 7.4 規格書：新增 `docs/spec-book/plain/artifact-review.md`；修正 `overview.md` 與 `README.md` 裡「沒有資料庫」的說法
   - 歸檔這個變更時，把 `artifact-review` 加進 `docs/spec-book/book.yaml`（模組「在遠端 session 審閱」），再跑規格書產生器的 `lock`。產生器只讀 `openspec/specs/`，歸檔前列進去會被擋下。
 - [x] 7.5 `package.json` 的 `files` 加 `sidecar.cjs`、`reviewer-artifact.js`；版本升到 0.9.0；`CHANGELOG.md`
-- [ ] 7.6 `claude-config` repo 的 `skills/md-reviewer/SKILL.md` 補推送、讀回與兩階段規則，走它自己的分支與 PR
+- [x] 7.6 `claude-config` repo 的 `skills/md-reviewer/SKILL.md` 補推送、讀回與兩階段規則，走它自己的分支與 PR（EddieSu/claude-config PR 130，待合併）
 - [x] 7.7 `openspec validate --strict` 通過、`npm test` 通過、`npm pack` 內容符合 `packaging-distribution`
 
 ---
