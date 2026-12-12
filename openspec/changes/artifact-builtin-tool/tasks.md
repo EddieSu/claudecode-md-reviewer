@@ -32,7 +32,7 @@
 - [x] 5.4 規格書 `docs/spec-book/plain/artifact-review.md`：補上終端機 session 的推送與讀回
 - [x] 5.5 `CHANGELOG.md` 的 0.9.0：加上終端機 session 的支援與三個缺口的修正（0.9.0 還沒發佈，併進同一版）
 - [x] 5.6 `claude-config` repo 的 `skills/md-reviewer/SKILL.md`：依工具清單選路線、路線 B 的推送與讀回、讀回資料夾不能改、終端機 session 不做初次設定；走它自己的分支與 PR
-  - claude-config PR 131（分支 `feat/md-reviewer-builtin-tool`），等 0.9.0 發版時一起合併
+  - claude-config PR 131（分支 `feat/md-reviewer-builtin-tool`），2026-12-12 已合併
 
 ## 6. 端到端驗證（實際的 Artifact）
 
