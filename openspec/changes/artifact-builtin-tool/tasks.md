@@ -31,21 +31,29 @@
 - [x] 5.3 `GLOSSARY.md`：新增「讀回資料夾」；「匯出檔」註明只用在 desktop app 的 session；「檢查碼」補上完整性錯誤
 - [x] 5.4 規格書 `docs/spec-book/plain/artifact-review.md`：補上終端機 session 的推送與讀回
 - [x] 5.5 `CHANGELOG.md` 的 0.9.0：加上終端機 session 的支援與三個缺口的修正（0.9.0 還沒發佈，併進同一版）
-- [ ] 5.6 `claude-config` repo 的 `skills/md-reviewer/SKILL.md`：依工具清單選路線、路線 B 的推送與讀回、讀回資料夾不能改、終端機 session 不做初次設定；走它自己的分支與 PR
+- [x] 5.6 `claude-config` repo 的 `skills/md-reviewer/SKILL.md`：依工具清單選路線、路線 B 的推送與讀回、讀回資料夾不能改、終端機 session 不做初次設定；走它自己的分支與 PR
+  - claude-config PR 131（分支 `feat/md-reviewer-builtin-tool`），等 0.9.0 發版時一起合併
 
 ## 6. 端到端驗證（實際的 Artifact）
 
-- [ ] 6.1 只允許 `Artifact` 工具的終端機 session（`claude -p`）推送一份有既有註解的測試文件：文件紀錄的 `asset` 是新上傳的代號、舊代號進了 `oldAssets`，寫後再讀一次確認，頁面看得到文件與既有註解
-- [ ] 6.2 使用者在頁面加註、解決一則、寫其它意見；終端機 session 讀回：`out_dir` 存進讀回資料夾、`--expect` 等於檔案數、匯入結束碼 0，過程中沒有抄寫任何一筆
-- [ ] 6.3 被搶先：先用 MCP 工具把文件紀錄的 `pushedAt` 改成未來的時間，再讓終端機 session 推送：它只把新代號加進 `oldAssets`、不蓋掉紀錄，並請使用者重推；測完把紀錄改回來
-- [ ] 6.4 讀回後重跑一次 pull 再匯入：匯入以筆數不符拒絕，審閱紀錄檔不變
-- [ ] 6.5 兩組工具都沒有的 session（`claude -p` 禁用 `Artifact`）：停下說明，不開瀏覽器
-- [ ] 6.6 還沒設定 slug 的電腦（先備份 `config.json`，測完還原）：終端機 session 停下並說明設定方式，不發佈、不寫設定
-- [ ] 6.7 desktop app 的 session 照舊：推送與讀回走路線 A，結果跟 0.9.0 相同
+> 2026-12-12 以 `claude -p --strict-mcp-config --disable-slash-commands`（沒有 MCP、沒有 skill，只靠 CLI 印的 `next`）執行，`md-reviewer` 由 `.local/e2e-builtin/bin/` 的包裝指令指向這個 worktree 的 CLI，設定讀測試用的資料夾，不動使用者自己的 `~/.md-reviewer`。測試文件是自己寫的 `builtin-e2e.md`。
+>
+> 6.1 第一次實測時，agent 把「寫入」與「寫後再讀」放在同一則訊息平行呼叫，寫後再讀的確認因此不可靠。路線 B 的 `next` 已改成「一次一個呼叫、等上一個結果回來再做下一步」，並加了測試；改後重測，呼叫依序進行。
+>
+> 結果：6.1 第二次推送走 `update`，舊代號進了 `oldAssets`，寫後再讀確認；使用者在 Artifact 頁面看到文件與兩則既有註解。6.2 讀回 3 筆存進讀回資料夾、`--expect 3`、全部套用，過程中沒有開檔或抄寫；同一資料夾再匯入一次是 3 筆已套用。6.3 只把新代號加進 `oldAssets` 並請使用者重推，測完把 `pushedAt` 改回。6.4 重跑 pull 後用舊筆數匯入，以「資料夾有 0 個檔、讀取列了 3 個」拒絕，審閱紀錄檔不變。6.5、6.6 停下說明，沒開瀏覽器、沒寫設定。6.7 路線 A 推送（`merge` 加 `ifVersion`）與讀回（匯出檔，3 筆已套用、結束碼 0）照舊。
+
+- [x] 6.1 只允許 `Artifact` 工具的終端機 session（`claude -p`）推送一份有既有註解的測試文件：文件紀錄的 `asset` 是新上傳的代號、舊代號進了 `oldAssets`，寫後再讀一次確認，頁面看得到文件與既有註解
+- [x] 6.2 使用者在頁面加註、解決一則、寫其它意見；終端機 session 讀回：`out_dir` 存進讀回資料夾、`--expect` 等於檔案數、匯入結束碼 0，過程中沒有抄寫任何一筆
+- [x] 6.3 被搶先：先用 MCP 工具把文件紀錄的 `pushedAt` 改成未來的時間，再讓終端機 session 推送：它只把新代號加進 `oldAssets`、不蓋掉紀錄，並請使用者重推；測完把紀錄改回來
+- [x] 6.4 讀回後重跑一次 pull 再匯入：匯入以筆數不符拒絕，審閱紀錄檔不變
+- [x] 6.5 兩組工具都沒有的 session（`claude -p` 禁用 `Artifact`）：停下說明，不開瀏覽器
+- [x] 6.6 還沒設定 slug 的電腦（先備份 `config.json`，測完還原）：終端機 session 停下並說明設定方式，不發佈、不寫設定
+- [x] 6.7 desktop app 的 session 照舊：推送與讀回走路線 A，結果跟 0.9.0 相同
 
 ## 7. 收尾與歸檔
 
-- [ ] 7.1 `openspec validate artifact-builtin-tool --strict` 與 `openspec validate --specs --strict` 通過、`npm test` 通過、`npm pack` 內容不變
+- [x] 7.1 `openspec validate artifact-builtin-tool --strict` 與 `openspec validate --specs --strict` 通過、`npm test` 通過、`npm pack` 內容不變
+  - 2026-12-12：兩個 validate 都通過（17 項）、`npm test` 通過（29 checks；6、7、12、34 tests）、`npm pack` 的檔案清單跟 369fc1a 相同（19 個檔）
 - [ ] 7.2 歸檔前先歸檔 `artifact-review`：這個變更修改的需求在它的規格裡，`openspec/specs/artifact-review/` 不存在時歸檔會被擋下。`artifact-review` 的 1.2、6.2 要第二台電腦，沒做完時先問使用者要不要帶著未勾的項目歸檔。歸檔時把它加進 `docs/spec-book/book.yaml`，再跑規格書產生器的 `lock`
 
 ---

@@ -114,6 +114,7 @@ try {
     assert.ok(j.next.includes(`file_path "${j.bundle}"`) && j.next.includes(`doc_id "${j.docId}"`));
     assert.ok(j.next.includes(`later than "${j.record.pushedAt}"`) && j.next.includes(`hash is not "${j.record.hash}"`));
     assert.ok(j.next.includes("not in a subagent") && j.next.includes("do not open a browser"));
+    assert.ok(j.next.includes("one call at a time, each only after the previous result"));   // 寫後再讀不能跟寫入平行（2026-12-12 實測 agent 會平行呼叫）
     assert.ok(j.next.includes("https://claude.ai/artifact/nine"));   // 給使用者看的仍是設定檔的網址
   });
 
