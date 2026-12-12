@@ -71,7 +71,8 @@
   - 2026-12-12：AI 推新版時兩個視窗都有提示。別處寫入的部分第一輪沒看到提示，重測時發現看的分頁是本機審閱器（`127.0.0.1`），它不讀 Artifact 的資料庫。改在 desktop app 的 Artifact 面板重測：從外面寫進一筆修改後幾秒內出現「註解已在別處更新」，接著按「標記解決」顯示「⚠ 未儲存」，資料庫裡沒有那筆修改。一般瀏覽器收到別處寫入時標成確認過的資料（`fromCache` 為 false），但會延遲幾秒才送到。
 - [x] 6.8 移除文件後重推；在 desktop app 窗格與一般瀏覽器各走一次 6.4
   - 2026-12-12：按「🗑 移除」時確認框寫明 1 筆修改尚未匯入；確認後文件紀錄、修改與推送包都刪掉（附件 0 個）。重推後建立新紀錄，頁面看得到既有註解、沒有修改。在 Artifact 面板與一般瀏覽器各加一則註解，加註時審閱完成標記照審閱器原本的規則自動取消；讀回匯入結束碼 0，三筆都套用，本機審閱器打開後兩則註解都定位得到，其它意見還在。
-- [ ] 6.9 載不到 claude-artifacts 工具的終端機 session 收到 `"mode": "artifact"` 時，提示需要 desktop app session，不開瀏覽器
+- [x] 6.9 載不到 claude-artifacts 工具的終端機 session 收到 `"mode": "artifact"` 時，提示需要 desktop app session，不開瀏覽器
+  - 2026-12-12：claude-config PR 130 合併、apply 後，用 `claude -p`（CLI 2.1.325）送審 e2e 文件。CLI 回 `"mode": "artifact"`，session 用一次 ToolSearch 找不到 claude-artifacts 工具，停在上傳之前：沒開瀏覽器、沒寫資料庫，向使用者說明停下的原因。它另外指出這個 session 有內建的 `Artifact` 工具，名稱與參數不同，skill 認不出來；使用者決定另開後續變更處理（design 的 Non-Goals）。
 
 ## 7. 文件與發佈
 

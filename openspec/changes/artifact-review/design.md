@@ -36,6 +36,7 @@
   - AI 用 `db_list`、`db_get` 讀回，寫成審閱紀錄檔，本機伺服器開得起來。
 - **遠端 session 也有工具。** Remote Control 的遠端 session 有 claude-artifacts 工具；遠端 AI 用 `db_write` 寫入，主力電腦的頁面看得到。
 - **終端機 session 沒有工具。** 終端機啟動的 Claude Code（CLI 2.1.325）沒有 claude-artifacts 工具，這組工具是 desktop app 提供給 session 的。
+  - 2026-12-12 補充：終端機 session 其實有 Claude Code 內建的 `Artifact` 工具，也能上傳附件、讀寫資料庫，只是名稱與參數跟 claude-artifacts 工具不同。在 desktop app 的 session 裡，這個內建工具由 claude-artifacts 工具取代。這次不支援它，見 Non-Goals。
 
 ### 名詞
 
@@ -90,7 +91,7 @@
 
 **Non-Goals:**
 
-- 不支援沒有 claude-artifacts 工具的 session（純終端機啟動的 Claude Code）。
+- 不支援沒有 claude-artifacts 工具的 session（純終端機啟動的 Claude Code）。這種 session 有內建的 `Artifact` 工具，要支援它另開後續變更（2026-12-12 決定）。
 - 不做多人審閱、不開放分享：Artifact 維持只有本人能讀寫。
 - 不做「審完自動通知 AI」，仍由使用者說「依審閱續做」。
 - 不改本機伺服器的介面、審閱紀錄檔格式、重新定位的演算法（`reanchor`）。
