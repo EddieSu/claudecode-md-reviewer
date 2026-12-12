@@ -13,6 +13,7 @@ for (const d of [HOME, TMP, DOCS]) fs.mkdirSync(d, { recursive: true });
 const ENV = Object.assign({}, process.env, { HOME, USERPROFILE: HOME, TEMP: TMP, TMP, TMPDIR: TMP, MDR_PORT: "1" });
 const BIN = path.join(__dirname, "..", "bin", "md-reviewer.js");
 const CONFIG = path.join(HOME, ".md-reviewer", "config.json");
+const SLUG = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b", SLUG2 = "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d";
 const sha = s => crypto.createHash("sha256").update(s, "utf8").digest("hex");
 const sum = (docId, v) => sha(D.sumText(docId, v));
 
@@ -60,13 +61,19 @@ try {
 
   t("--artifact-use：沒有設定檔時建立；有 reviewIn 時保留", () => {
     fs.rmSync(CONFIG, { force: true });
-    let r = run("--artifact-use", "slug-1", "https://claude.ai/artifact/one");
+    let r = run("--artifact-use", SLUG, "https://claude.ai/artifact/one");
     assert.strictEqual(r.code, 0, r.err);
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(CONFIG, "utf8")), { artifact: { slug: "slug-1", url: "https://claude.ai/artifact/one" } });
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(CONFIG, "utf8")), { artifact: { slug: SLUG, url: "https://claude.ai/artifact/one" } });
     setConfig({ reviewIn: "artifact", other: 1 });
-    r = run("--artifact-use", "slug-2", "https://claude.ai/artifact/two");
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(CONFIG, "utf8")), { reviewIn: "artifact", other: 1, artifact: { slug: "slug-2", url: "https://claude.ai/artifact/two" } });
-    assert.strictEqual(run("--artifact-use", "s", "http://x").code, 1);
+    r = run("--artifact-use", SLUG2, "https://claude.ai/artifact/two");
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(CONFIG, "utf8")), { reviewIn: "artifact", other: 1, artifact: { slug: SLUG2, url: "https://claude.ai/artifact/two" } });
+    assert.strictEqual(run("--artifact-use", SLUG, "http://x").code, 1);
+    const before = fs.readFileSync(CONFIG, "utf8");
+    for (const bad of ["../other", "slug-1", SLUG + "x", SLUG.replace(/-/g, "")]) {
+      r = run("--artifact-use", bad, "https://claude.ai/artifact/x");
+      assert.strictEqual(r.code, 1, bad); assert.ok(/not an Artifact slug/.test(r.err), r.err);
+    }
+    assert.strictEqual(fs.readFileSync(CONFIG, "utf8"), before);
   });
 
   t("Artifact 模式、還沒設定 Artifact：仍寫推送包，next 說要先設定", () => {
@@ -76,6 +83,7 @@ try {
     assert.strictEqual(r.code, 0, r.err);
     assert.strictEqual(r.json.mode, "artifact"); assert.strictEqual(r.json.slug, null);
     assert.ok(/not set up/.test(r.json.next));
+    assert.ok(/Claude desktop app session/.test(r.json.next) && /do not set it up from this session/.test(r.json.next), r.json.next);   // 只有內建工具的 session 不做初次設定
     const b = JSON.parse(fs.readFileSync(r.json.bundle, "utf8"));
     assert.deepStrictEqual(b.sidecar, { annotations: [], generalComment: "", review: null });
   });
@@ -84,7 +92,7 @@ try {
   const TEXT = "# Doc\r\n\r\nPara one.\r\n\r\ntwo\r\n";
   const P = doc("doc.md", TEXT, { file: "doc.md", schema: 1, annotations: [A1, A2], review: REVIEW, extra: { keep: true }, updatedAt: "u0" });
   t("推送有既有註解的文件：推送包帶快照、印一行 JSON（record、next）", () => {
-    setConfig({ reviewIn: "artifact", artifact: { slug: "slug-9", url: "https://claude.ai/artifact/nine" } });
+    setConfig({ reviewIn: "artifact", artifact: { slug: SLUG, url: "https://claude.ai/artifact/nine" } });
     const r = run(P);
     assert.strictEqual(r.code, 0, r.err);
     assert.strictEqual(r.out.trim().split("\n").length, 1);
@@ -100,6 +108,14 @@ try {
     assert.deepStrictEqual(b.sidecar, { annotations: [A1, A2], generalComment: "", review: REVIEW });
     assert.deepStrictEqual(Object.keys(j.record).sort(), ["hash", "host", "name", "path", "pushedAt"]);
     assert.strictEqual(j.record.hash, b.hash); assert.strictEqual(j.record.path, b.path);
+    // 兩條路線與「兩組都沒有」都寫進 next，路線 B 的值都填好
+    assert.ok(j.next.includes("A) If the claude-artifacts tools") && j.next.includes("B) Otherwise, if the built-in Artifact tool") && j.next.includes("If neither is listed"));
+    assert.ok(j.next.includes(`url "https://claude.ai/code/artifact/${SLUG}"`), j.next);
+    assert.ok(j.next.includes(`file_path "${j.bundle}"`) && j.next.includes(`doc_id "${j.docId}"`));
+    assert.ok(j.next.includes(`later than "${j.record.pushedAt}"`) && j.next.includes(`hash is not "${j.record.hash}"`));
+    assert.ok(j.next.includes("not in a subagent") && j.next.includes("do not open a browser"));
+    assert.ok(j.next.includes("one call at a time, each only after the previous result"));   // 寫後再讀不能跟寫入平行（2026-12-12 實測 agent 會平行呼叫）
+    assert.ok(j.next.includes("https://claude.ai/artifact/nine"));   // 給使用者看的仍是設定檔的網址
   });
 
   t("同一份檔用不同大小寫的路徑推送，文件代號相同（Windows）", () => {
@@ -128,13 +144,53 @@ try {
     assert.strictEqual(r.code, 0, r.err);
     assert.strictEqual(r.json.docId, pushed.docId);
     assert.strictEqual(r.json.collection, `docs/${pushed.docId}/changes`);
-    assert.strictEqual(r.json.limit, 1000); assert.strictEqual(r.json.slug, "slug-9");
+    assert.strictEqual(r.json.limit, 1000); assert.strictEqual(r.json.slug, SLUG);
     assert.deepStrictEqual(r.json.template, { docId: pushed.docId, changes: [] });
     assert.ok(r.json.next.includes("--artifact-import"));
+    // 讀回資料夾：工作資料夾裡的 <docId>.pull，只有標記檔
+    assert.strictEqual(r.json.dir, path.join(TMP, "md-reviewer-artifact", pushed.docId + ".pull"));
+    assert.deepStrictEqual(fs.readdirSync(r.json.dir), ["md-reviewer-pull.json"]);
+    const mk = JSON.parse(fs.readFileSync(path.join(r.json.dir, "md-reviewer-pull.json"), "utf8"));
+    assert.strictEqual(mk.docId, pushed.docId); assert.ok(!isNaN(Date.parse(mk.createdAt)));
+    assert.ok(r.json.next.includes(`out_dir "${r.json.dir}"`) && r.json.next.includes(`"${r.json.dir}" --expect <that count>`), r.json.next);
+    assert.ok(r.json.next.includes(`url "https://claude.ai/code/artifact/${SLUG}"`) && r.json.next.includes("next_cursor"));
     setConfig({});
     r = run("--artifact-pull", P);
-    assert.strictEqual(r.json.mode, "browser");
-    setConfig({ reviewIn: "artifact", artifact: { slug: "slug-9", url: "https://claude.ai/artifact/nine" } });
+    assert.strictEqual(r.json.mode, "browser"); assert.strictEqual(r.json.dir, undefined);
+    setConfig({ reviewIn: "artifact", artifact: { slug: SLUG, url: "https://claude.ai/artifact/nine" } });
+  });
+
+  t("--artifact-pull 再跑一次：上次存的檔案被清掉，只剩標記檔", () => {
+    const dir = run("--artifact-pull", P).json.dir;
+    fs.mkdirSync(path.join(dir, "docs", pushed.docId, "changes"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "docs", pushed.docId, "changes", "general.json"), "{}");
+    const r = run("--artifact-pull", P);
+    assert.strictEqual(r.code, 0, r.err);
+    assert.deepStrictEqual(fs.readdirSync(dir), ["md-reviewer-pull.json"]);
+  });
+
+  t("讀回資料夾被換成 junction：只移除連結，目標資料夾不動", () => {
+    const dir = run("--artifact-pull", P).json.dir;
+    const target = path.join(ROOT, "junction-target");
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, "keep.txt"), "keep");
+    fs.rmSync(dir, { recursive: true });
+    fs.symlinkSync(target, dir, "junction");
+    const r = run("--artifact-pull", P);
+    assert.strictEqual(r.code, 0, r.err);
+    assert.strictEqual(fs.readFileSync(path.join(target, "keep.txt"), "utf8"), "keep");
+    assert.strictEqual(fs.lstatSync(dir).isSymbolicLink(), false);
+    assert.deepStrictEqual(fs.readdirSync(dir), ["md-reviewer-pull.json"]);
+  });
+
+  t("--artifact-pull：Artifact 模式但還沒設定 slug，不建讀回資料夾", () => {
+    setConfig({ reviewIn: "artifact" });
+    const p = doc("nopull.md", "# N\n");
+    const r = run("--artifact-pull", p);
+    assert.strictEqual(r.code, 0, r.err);
+    assert.strictEqual(r.json.dir, undefined); assert.ok(/as usual/.test(r.json.next));
+    assert.strictEqual(fs.existsSync(path.join(TMP, "md-reviewer-artifact", r.json.docId + ".pull")), false);
+    setConfig({ reviewIn: "artifact", artifact: { slug: SLUG, url: "https://claude.ai/artifact/nine" } });
   });
 
   const id = () => pushed.docId;
@@ -253,6 +309,182 @@ try {
     const s = readSide(N);
     assert.deepStrictEqual(s.annotations, [Object.assign({}, A, { comment: "" })]);
     assert.strictEqual(s.file, "new.md"); assert.strictEqual(s.schema, 1); assert.ok(s.updatedAt);
+  });
+
+  // ── 讀回資料夾（路線 B）──
+  // 照內建工具 out_dir 的存法：<dir>/docs/<docId>/changes/<名稱>.json，內容是排版過的修改紀錄
+  const keyName = ch => (ch.type === "annotation" ? "a-" + sha(ch.id).slice(0, 32) : ch.type);
+  function pullFolder(p, changes, names) {
+    const r = run("--artifact-pull", p);
+    assert.strictEqual(r.code, 0, r.err);
+    const cd = path.join(r.json.dir, "docs", r.json.docId, "changes");
+    if (changes.length) fs.mkdirSync(cd, { recursive: true });
+    changes.forEach((ch, i) => fs.writeFileSync(path.join(cd, ((names && names[i]) || keyName(ch)) + ".json"), JSON.stringify(ch, null, 2)));
+    return { dir: r.json.dir, docId: r.json.docId, cd };
+  }
+  const F = doc("folder.md", "# F\n\nPara one.\n", { annotations: [A1, A2], updatedAt: "f0" });
+  const fid = () => run("--artifact-pull", F).json.docId;
+
+  t("從讀回資料夾匯入：結果跟匯出檔相同，輸出 source、dir、read；檔案開頭有 BOM 也讀得懂", () => {
+    const d = fid();
+    const A1r = Object.assign({}, A1, { status: "resolved" });
+    const A3 = { id: "a3", line: 3, quote: "Para", comment: "資料夾來的", status: "open", kind: "explain-more", createdAt: "2026-12-12T00:00:00.000Z" };
+    const g = change(d, "general", null, { text: "整體" }, ver(d, "general", null, { text: "" }));
+    const { dir, cd } = pullFolder(F, [change(d, "annotation", "a1", A1r, ver(d, "annotation", "a1", A1)), change(d, "annotation", "a3", A3, null), g]);
+    fs.writeFileSync(path.join(cd, "general.json"), "\ufeff" + JSON.stringify(g, null, 2));
+    const r = run("--artifact-import", F, dir, "--expect", "3");
+    assert.strictEqual(r.code, 0, r.err + r.out);
+    assert.strictEqual(r.json.source, "folder"); assert.strictEqual(r.json.dir, dir); assert.strictEqual(r.json.read, 3);
+    assert.deepStrictEqual(r.json.integrityErrors, []); assert.strictEqual("transcriptionErrors" in r.json, false);
+    assert.strictEqual(r.json.applied.length, 3);
+    const s = readSide(F);
+    assert.deepStrictEqual(s.annotations, [A1r, A2, A3]); assert.strictEqual(s.generalComment, "整體");
+    // 同一個資料夾再匯入：全部已套用
+    const again = run("--artifact-import", F, dir, "--expect", "3");
+    assert.strictEqual(again.code, 0); assert.strictEqual(again.json.alreadyApplied.length, 3); assert.strictEqual(again.json.written, false);
+  });
+
+  t("讀完後又跑一次 pull：資料夾裡的檔案數比 --expect 少，整批拒絕、不寫", () => {
+    const d = fid();
+    const before = fs.readFileSync(S.sidecarOf(F), "utf8");
+    const { dir } = pullFolder(F, [change(d, "general", null, { text: "x" }, ver(d, "general", null, { text: "整體" }))]);
+    run("--artifact-pull", F);
+    const r = run("--artifact-import", F, dir, "--expect", "1");
+    assert.strictEqual(r.code, 1); assert.ok(/holds 0 change files, but the read listed 1/.test(r.err), r.err);
+    assert.strictEqual(fs.readFileSync(S.sidecarOf(F), "utf8"), before);
+  });
+
+  t("集合是空的（沒有 docs 子資料夾）：--expect 0 結束碼 0，檔案不動", () => {
+    const before = fs.readFileSync(S.sidecarOf(F), "utf8");
+    const { dir } = pullFolder(F, []);
+    const r = run("--artifact-import", F, dir, "--expect", "0");
+    assert.strictEqual(r.code, 0, r.err); assert.strictEqual(r.json.read, 0); assert.strictEqual(r.json.written, false);
+    assert.strictEqual(fs.readFileSync(S.sidecarOf(F), "utf8"), before);
+  });
+
+  t("--expect：資料夾沒帶或不是整數就拒絕；匯出檔帶了也拒絕", () => {
+    const { dir } = pullFolder(F, []);
+    for (const extra of [[], ["--expect", "-1"], ["--expect", "two"]]) {
+      const r = run("--artifact-import", F, dir, ...extra);
+      assert.strictEqual(r.code, 1, extra.join(" ")); assert.ok(/needs --expect/.test(r.err), r.err);
+    }
+    const r = run("--artifact-import", F, exportFile("exf.json", fid(), []), "--expect", "0");
+    assert.strictEqual(r.code, 1); assert.ok(/only for a pull folder/.test(r.err));
+  });
+
+  t("不是 pull 建的資料夾、或是別份文件的讀回資料夾：拒絕", () => {
+    const d = fid();
+    const before = fs.readFileSync(S.sidecarOf(F), "utf8");
+    const fake = path.join(ROOT, "fake-pull"), cd = path.join(fake, "docs", d, "changes");
+    fs.mkdirSync(cd, { recursive: true });
+    fs.writeFileSync(path.join(cd, "general.json"), JSON.stringify(change(d, "general", null, { text: "y" }, ver(d, "general", null, { text: "整體" }))));
+    let r = run("--artifact-import", F, fake, "--expect", "1");
+    assert.strictEqual(r.code, 1); assert.ok(/not a pull folder/.test(r.err), r.err);
+    const other = run("--artifact-pull", P).json.dir;   // 別份文件（doc.md）的讀回資料夾
+    r = run("--artifact-import", F, other, "--expect", "0");
+    assert.strictEqual(r.code, 1); assert.ok(/is for document/.test(r.err), r.err);
+    assert.strictEqual(fs.readFileSync(S.sidecarOf(F), "utf8"), before);
+  });
+
+  t("讀回資料夾裡混進子資料夾、連結、不是 .json 的檔、超過 1 MiB 的檔或讀不懂的 JSON：拒絕", () => {
+    const d = fid();
+    const before = fs.readFileSync(S.sidecarOf(F), "utf8");
+    const g = change(d, "general", null, { text: "z" }, ver(d, "general", null, { text: "整體" }));
+    const cases = [
+      [cd => fs.mkdirSync(path.join(cd, "sub.json")), /not a change file/],
+      [cd => fs.symlinkSync(path.join(ROOT, "junction-target"), path.join(cd, "link.json"), "junction"), /not a change file/],
+      [cd => fs.writeFileSync(path.join(cd, "notes.txt"), "x"), /not a change file/],
+      [cd => fs.writeFileSync(path.join(cd, "review.json"), "x".repeat(1024 * 1024 + 1)), /larger than 1 MiB/],
+      [cd => fs.writeFileSync(path.join(cd, "review.json"), "{ not json"), /not valid JSON/],
+    ];
+    for (const [add, re] of cases) {
+      const { dir, cd } = pullFolder(F, [g]);
+      add(cd);
+      const r = run("--artifact-import", F, dir, "--expect", "2");
+      assert.strictEqual(r.code, 1, String(re)); assert.ok(re.test(r.err), r.err);
+    }
+    assert.strictEqual(fs.readFileSync(S.sidecarOf(F), "utf8"), before);
+  });
+
+  t("讀回資料夾的檔案被改了一個字：完整性錯誤，回報檔名與欄位，其他照常套用，next 說不要改檔", () => {
+    const d = fid();
+    const cur = readSide(F).annotations;
+    const bad = change(d, "annotation", "a2", Object.assign({}, A2, { comment: "請多解釋" }), ver(d, "annotation", "a2", cur[1]));
+    bad.data.comment = "請多解譯";
+    const good = change(d, "general", null, { text: "第二輪" }, ver(d, "general", null, { text: "整體" }));
+    const { dir } = pullFolder(F, [bad, good]);
+    const r = run("--artifact-import", F, dir, "--expect", "2");
+    assert.strictEqual(r.code, 2, r.err);
+    assert.deepStrictEqual(r.json.integrityErrors, [{ key: keyName(bad), file: keyName(bad) + ".json", fields: ["comment"] }]);
+    assert.deepStrictEqual(r.json.applied, ["general"]);
+    assert.ok(r.json.next.includes("Integrity errors: do not modify the files") && r.json.next.includes("--artifact-pull"), r.json.next);
+    assert.strictEqual(readSide(F).annotations[1].comment, A2.comment);
+  });
+
+  t("檔名不是鍵、或檔名跟內容的鍵不符：完整性錯誤", () => {
+    const d = fid();
+    const g = change(d, "general", null, { text: "第三輪" }, ver(d, "general", null, { text: "第二輪" }));
+    const { dir } = pullFolder(F, [g, g], ["zzz", "review"]);
+    const r = run("--artifact-import", F, dir, "--expect", "2");
+    assert.strictEqual(r.code, 2, r.err);
+    assert.deepStrictEqual(r.json.integrityErrors.map(e => [e.file, e.note]), [["review.json", "the file name is not this change's key"], ["zzz.json", "the file name is not a change key"]]);
+    assert.strictEqual(readSide(F).generalComment, "第二輪");
+  });
+
+  t("資料夾模式的衝突：next 寫內建工具的 write_db delete 與集合", () => {
+    const d = fid();
+    const ch = change(d, "general", null, { text: "別處" }, ver(d, "general", null, { text: "很舊的版本" }));
+    const { dir } = pullFolder(F, [ch]);
+    const r = run("--artifact-import", F, dir, "--expect", "1");
+    assert.strictEqual(r.code, 2); assert.strictEqual(r.json.conflicts.length, 1);
+    assert.ok(r.json.next.includes(`db_op "delete", collection "docs/${d}/changes"`), r.json.next);
+  });
+
+  t("格式版本不是 1 的修改紀錄：算無效紀錄，其他照常，結束碼 2", () => {
+    const d = fid();
+    const v2 = change(d, "general", null, { text: "未來版本" }, ver(d, "general", null, { text: "第二輪" }));
+    v2.v = 2;
+    const r = run("--artifact-import", F, exportFile("exv.json", d, [v2]));
+    assert.strictEqual(r.code, 2, r.err);
+    assert.deepStrictEqual(r.json.transcriptionErrors, [{ key: null, index: 0, fields: ["v"], note: "not a change record of version 1" }]);
+    assert.strictEqual(readSide(F).generalComment, "第二輪");
+  });
+
+  t("審閱完成紀錄的形狀不對：算無效紀錄，審閱紀錄檔的 review 不變", () => {
+    const d = fid();
+    const shapes = [
+      Object.assign({}, REVIEW, { extra: 1 }),
+      Object.assign({}, REVIEW, { status: "approved" }),
+      Object.assign({}, REVIEW, { hash: "XYZ" }),
+      "done",
+    ];
+    for (const data of shapes) {
+      const ch = change(d, "review", null, data, ver(d, "review", null, null));
+      if (typeof data === "string") { ch.data = data; ch.sum = sum(d, D.changeValue(ch)); }
+      const r = run("--artifact-import", F, exportFile("exr.json", d, [ch]));
+      assert.strictEqual(r.code, 2, JSON.stringify(data));
+      assert.strictEqual(r.json.transcriptionErrors[0].note, "not a review-complete record");
+      assert.strictEqual("review" in readSide(F), false);
+    }
+  });
+
+  t("Linux／macOS：工作資料夾新建是 0700、權限開給別人就改回 0700、是連結就拒絕", () => {
+    if (process.platform === "win32") return;   // Windows 的暫存資料夾是使用者自己的，不檢查
+    const T2 = path.join(ROOT, "tmp2"); fs.mkdirSync(T2);
+    const env2 = Object.assign({}, ENV, { TEMP: T2, TMP: T2, TMPDIR: T2 });
+    const run2 = (...a) => spawnSync(process.execPath, [BIN, ...a], { env: env2, encoding: "utf8", timeout: 20000 });
+    const wd = path.join(T2, "md-reviewer-artifact");
+    let r = run2(P);
+    assert.strictEqual(r.status, 0, r.stderr); assert.strictEqual(fs.statSync(wd).mode & 0o777, 0o700);
+    fs.chmodSync(wd, 0o755);
+    r = run2(P);
+    assert.strictEqual(r.status, 0, r.stderr); assert.strictEqual(fs.statSync(wd).mode & 0o777, 0o700);
+    fs.rmSync(wd, { recursive: true });
+    const elsewhere = path.join(ROOT, "elsewhere"); fs.mkdirSync(elsewhere);
+    fs.symlinkSync(elsewhere, wd, "dir");
+    r = run2("--artifact-pull", P);
+    assert.strictEqual(r.status, 1); assert.ok(/link or not a folder/.test(r.stderr), r.stderr);
+    assert.deepStrictEqual(fs.readdirSync(elsewhere), []);
   });
 
   t("--artifact-page：由 reviewer.html 產生 index.html、複製頁面檔與語系、寫入版本；不含 vendor", () => {

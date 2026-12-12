@@ -20,6 +20,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   decide, and copying mistakes are caught by checksums. Computers without the
   setting work exactly as before. See "Reviewing documents from a remote
   session" in the README.
+- **Artifact mode from terminal sessions.** Besides a Claude desktop app
+  session, a Claude Code session started in a terminal can push and read back
+  with its built-in `Artifact` tool; the printed `next` gives both routes and
+  the AI picks one from the tools its session lists. On this route the read-back
+  is not copied by the AI: `--artifact-pull` prepares a pull folder, the tool
+  saves each change into it as a file, and
+  `--artifact-import <file.md> <pull folder> --expect <n>` imports the folder,
+  refusing when it does not hold the `n` files the read listed. A checksum that
+  does not match there is reported as an integrity error. Because the built-in
+  tool's writes have no version check, the AI reads the document record again
+  after writing it and asks you to push again if another session pushed at the
+  same moment. Setting up the Artifact still happens in a desktop app session.
 
 ### Changed
 - **Confirmations appear inside the page.** Marking a document complete with
@@ -31,6 +43,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   leaves either the old or the new file.
 - The read-back instructions (README, `md-reviewer --hook` text) now cover the
   Artifact route.
+- `--artifact-use` accepts only a slug in the UUID form the Artifact tools give.
+- `--artifact-import` skips a change whose format version is not the one the
+  page writes, and a review-complete record of an unexpected shape.
+- Outside Windows, the `md-reviewer-artifact` working folder under the
+  temporary folder is created readable by you only, and md-reviewer refuses to
+  use it when it is a link or belongs to another account.
 
 ## [0.8.0] - 2026-10-14
 
