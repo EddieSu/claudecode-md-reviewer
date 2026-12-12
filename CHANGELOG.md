@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [0.9.0] - 2026-12-11
+## [0.9.0] - 2026-12-12
 
 ### Added
 - **Review in a claude.ai Artifact (Artifact mode).** For a computer you drive
