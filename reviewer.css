@@ -201,3 +201,16 @@
   .to-top{position:sticky;bottom:0;display:block;margin:0 -32px 0 auto;z-index:3;width:38px;height:38px;padding:0;border-radius:50%;
     font-size:18px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
   .to-top.show{opacity:.9;visibility:visible}
+  /* Artifact 頁面（<body class="mdr-artifact">）：讀寫本機檔案或設定的功能不提供 */
+  .mdr-artifact #btnPick,.mdr-artifact #pathInput,
+  .mdr-artifact .navsec:has(#favList),.mdr-artifact .navsec:has(#hList),.mdr-artifact .navsec:has(#pList),
+  .mdr-artifact .navrow .navx,.mdr-artifact .navrow .navstar,.mdr-artifact #btnExport{display:none}
+  /* 頁面內對話框（取代 confirm／alert／prompt） */
+  .dlg{border:1px solid var(--border);border-radius:10px;padding:16px 18px;width:440px;max-width:92vw;background:var(--panel);color:var(--fg);box-shadow:0 10px 30px rgba(0,0,0,.28)}
+  .dlg::backdrop{background:rgba(0,0,0,.35)}
+  .dlg p{margin:0 0 12px;white-space:pre-wrap;line-height:1.5}
+  .dlg textarea{width:100%;min-height:160px;margin-bottom:12px;font:12px/1.5 ui-monospace,Consolas,monospace}
+  .dlg .row{display:flex;justify-content:flex-end;gap:8px}
+  /* Artifact 頁面才有的元素（reviewer-artifact.js 加上） */
+  #artNotice{flex:0 0 auto;padding:6px 14px;font-size:13px;background:var(--warn-bg);color:var(--warn-fg);border-bottom:1px solid var(--border)}
+  #artPending{color:#d1791b}

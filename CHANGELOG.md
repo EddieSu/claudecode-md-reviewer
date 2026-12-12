@@ -3,6 +3,35 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-11
+
+### Added
+- **Review in a claude.ai Artifact (Artifact mode).** For a computer you drive
+  through the Claude desktop app's Remote Control, where the reviewer's browser
+  would open out of sight. With `"reviewIn": "artifact"` in that computer's
+  `~/.md-reviewer/config.json`, `md-reviewer <file.md>` starts no server and
+  opens no browser: it writes a push bundle and prints one JSON line telling the
+  AI to upload it to your own "MD Reviewer" Artifact, which only you can open.
+  You review there from your own computer with the same features as the local
+  reviewer, except those that read or write local files. When you say "continue
+  from my review", the AI copies your changes back with `--artifact-pull` and
+  `--artifact-import`: they are applied to the `.review.json` one by one,
+  changes made elsewhere since the push are reported as conflicts for you to
+  decide, and copying mistakes are caught by checksums. Computers without the
+  setting work exactly as before. See "Reviewing documents from a remote
+  session" in the README.
+
+### Changed
+- **Confirmations appear inside the page.** Marking a document complete with
+  open to-dos, undoing it, and the text shown when copying fails now use a
+  dialog inside the page instead of a browser pop-up, which the Artifact page
+  cannot show.
+- **`.review.json` is never left half-written.** It is written to a temporary
+  file in the same folder and then renamed, so a write that is interrupted
+  leaves either the old or the new file.
+- The read-back instructions (README, `md-reviewer --hook` text) now cover the
+  Artifact route.
+
 ## [0.8.0] - 2026-10-14
 
 ### Added

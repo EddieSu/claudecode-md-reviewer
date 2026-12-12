@@ -23,7 +23,7 @@
 | `plain/<功能>.md` | 每個功能的白話規則，一份規格對一個檔 | 寫 change 時跟規格一起寫、一起審 |
 | `plain.lock.json` | 每條需求的規則編號與指紋 | 只由產生器的 `lock` 指令寫，不手改 |
 
-這個系統沒有資料庫，`book.yaml` 寫了 `database: none`，所以不需要 `schema.json`（資料庫結構檔），見最後一節。
+這個系統自己沒有資料庫，`book.yaml` 寫了 `database: none`，所以不需要 `schema.json`（資料庫結構檔），見最後一節。
 
 ## 白話規則檔的格式（plain/<功能>.md）
 
@@ -113,7 +113,7 @@ node scripts/spec-book.js check --repo <本 repo 的路徑>
 
 ## schema.json（資料庫結構檔）
 
-這個系統沒有資料庫：註解存在每份文件旁邊的審閱紀錄檔，個人資料存在使用者目錄的 `.md-reviewer` 資料夾，都是一般的檔案。所以 `book.yaml` 寫了 `database: none`，這個資料夾不放 `schema.json`，檢查也不會提醒缺資料庫結構檔。日後如果加了資料庫，要拿掉 `database: none`，改交 tbls 產生的 `schema.json`，而且資料庫的連線資訊不能帶密碼寫進 repo。
+這個系統自己沒有資料庫：註解存在每份文件旁邊的審閱紀錄檔，個人資料存在使用者目錄的 `.md-reviewer` 資料夾，都是一般的檔案。0.9.0 起的 Artifact 模式會把推送的文件副本與還沒匯入的修改暫存在使用者自己的 claude.ai Artifact 裡；那是 claude.ai 提供的文件式資料庫，沒有可以用 tbls 讀的資料表，資料的樣子寫在 `overview.md` 的「資料」一章。所以 `book.yaml` 寫了 `database: none`，這個資料夾不放 `schema.json`，檢查也不會提醒缺資料庫結構檔。日後如果加了資料庫，要拿掉 `database: none`，改交 tbls 產生的 `schema.json`，而且資料庫的連線資訊不能帶密碼寫進 repo。
 
 ---
 🤖 claude-opus-5-5 · effort: xhigh · 2026-12-10

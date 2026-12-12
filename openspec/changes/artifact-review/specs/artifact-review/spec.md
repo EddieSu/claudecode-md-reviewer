@@ -93,6 +93,8 @@ When `reviewer.js` saves, the page SHALL compare the saved state with its own ba
 - a change for each annotation whose fields other than `line` and `context` differ from the baseline;
 - a change for Other comments or the review-complete record when it differs from the baseline.
 
+Before writing a change, the page SHALL replace, in every string value of `data`, each Unicode space separator other than U+0020 and U+3000 (that is U+00A0, U+1680, U+2000–U+200A, U+202F and U+205F) with U+0020, because the agent's copy turns these characters into U+0020 and the sums could never match. `reviewer-diff.js` SHALL provide this replacement as `foldSpaces(value)`. When comparing the saved state with its baseline, and when comparing a change with a bundle's snapshot, the page SHALL apply `foldSpaces` to both sides, so that an item differing only in these characters is not a change.
+
 The page SHALL count the changes whose `data` differs from the latest bundle's snapshot and show that number as changes not yet imported. When the page has a confirmed (not cached) view of a new bundle, it SHALL delete each change whose `data` already equals that bundle's snapshot (for a deletion: the snapshot has no such annotation).
 
 #### Scenario: Earlier local review shown without copying
@@ -106,6 +108,14 @@ The page SHALL count the changes whose `data` differs from the latest bundle's s
 #### Scenario: Changes cleared after the round trip
 - **WHEN** the user resolves an annotation, the agent imports and pushes the document again, and the page opens the new bundle
 - **THEN** the change for that annotation is deleted and the not-yet-imported count is zero
+
+#### Scenario: Special spaces stored as plain spaces
+- **WHEN** the user annotates text that contains a no-break space and the agent copies the change into an export
+- **THEN** the change's `quote` holds a plain space in that place, and the import reports no transcription error
+
+#### Scenario: Special spaces alone are not a change
+- **WHEN** a pushed annotation whose quote contains a no-break space is shown and the user edits a different annotation
+- **THEN** no change is written for the first annotation
 
 ### Requirement: Checksums on changes
 `reviewer-diff.js` SHALL provide `canonicalJSON(value)`, which serializes like `JSON.stringify` with the keys of every object sorted with the default code-unit order (never `localeCompare`). With `H(x)` the lowercase hex SHA-256 of `x`:
@@ -265,4 +275,4 @@ The `md-reviewer` skill, the text printed by `md-reviewer --hook` and the README
 - **THEN** the agent quotes the annotation and asks the user before pushing
 
 ---
-🤖 claude-opus-5-5 · effort: xhigh · 2026-12-10
+🤖 claude-opus-5-5 · effort: xhigh · 2026-12-11

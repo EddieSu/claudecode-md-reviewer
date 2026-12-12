@@ -1,6 +1,6 @@
 {
   "name": "claudecode-md-reviewer",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Local, zero-dependency Markdown review loop: produce a .md, annotate it in the browser, read the annotations back. Built for the Claude Code workflow, useful for any human-in-the-loop Markdown review.",
   "bin": {
     "md-reviewer": "bin/md-reviewer.js"
@@ -11,10 +11,12 @@
     "vendor/",
     "scripts/",
     "server.cjs",
+    "sidecar.cjs",
     "reviewer.html",
     "reviewer.css",
     "reviewer.js",
     "reviewer-diff.js",
+    "reviewer-artifact.js",
     "pins.example.json",
     "README.md",
     "README.zh-Hant.md",
@@ -28,7 +30,7 @@
   "scripts": {
     "start": "node bin/md-reviewer.js",
     "demo": "node bin/md-reviewer.js DEMO.md",
-    "test": "node test/diff.test.cjs"
+    "test": "node test/diff.test.cjs && node test/static.test.cjs && node test/sidecar.test.cjs && node test/server.test.cjs && node test/artifact.test.cjs"
   },
   "keywords": [
     "markdown",

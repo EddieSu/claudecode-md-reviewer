@@ -23,5 +23,7 @@ jobs:
           registry-url: "https://registry.npmjs.org"
       - name: Use an npm that supports Trusted Publishing
         run: npm install -g npm@latest
+      - name: Test before publishing
+        run: npm test
       - name: Publish (OIDC, with provenance)
         run: npm publish

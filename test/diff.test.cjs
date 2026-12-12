@@ -177,4 +177,46 @@ t("locateQuote 起點必須在區塊內；找不到、空引文回 null", ()=>{
   assert.strictEqual(D.locateQuote(["abc"], "  ", 1), null);
 });
 
+t("canonicalJSON：鍵依字碼排序（大寫在前、非 ASCII 在後），巢狀也排，陣列順序不變", ()=>{
+  assert.strictEqual(D.canonicalJSON({ b:1, a:{ z:[3,1,{ y:1, X:2 }], é:1, E:2, e:3 } }),
+    '{"a":{"E":2,"e":3,"z":[3,1,{"X":2,"y":1}],"é":1},"b":1}');
+});
+
+t("canonicalJSON：null、空字串、空物件與陣列、數字照 JSON.stringify", ()=>{
+  assert.strictEqual(D.canonicalJSON(null), "null");
+  assert.strictEqual(D.canonicalJSON({ n:null, s:"", o:{}, a:[], x:1.5, y:-0, z:1e-7 }), '{"a":[],"n":null,"o":{},"s":"","x":1.5,"y":0,"z":1e-7}');
+});
+
+t("canonicalJSON：中文、emoji、不換行空白、換行與 tab 跟 JSON.stringify 的跳脫一致", ()=>{
+  const s="中文「測試」👍🏽 👨‍👩‍👧 a b c\n第二行\r\n\t";
+  assert.strictEqual(D.canonicalJSON({ s }), JSON.stringify({ s }));
+  assert.deepStrictEqual(JSON.parse(D.canonicalJSON({ s })), { s });
+});
+
+t("canonicalJSON：undefined 的鍵略過、陣列裡的 undefined 變 null（同 JSON.stringify）", ()=>{
+  assert.strictEqual(D.canonicalJSON({ a:undefined, b:[undefined, 1] }), '{"b":[null,1]}');
+  const v={ q:[1,{ m:undefined, k:"v" }], p:undefined };
+  assert.strictEqual(D.canonicalJSON(v), D.canonicalJSON(JSON.parse(JSON.stringify(v))));
+});
+
+t("sumText／versionValue／changeValue：綁文件代號；註解帶 id，其它意見與完成紀錄不帶", ()=>{
+  assert.strictEqual(D.sumText("d1", { b:1, a:2 }), 'd1\n{"a":2,"b":1}');
+  assert.deepStrictEqual(D.versionValue("annotation","x",{ q:1 }), { type:"annotation", id:"x", data:{ q:1 } });
+  assert.deepStrictEqual(D.versionValue("general","ignored",{ text:"" }), { type:"general", data:{ text:"" } });
+  assert.deepStrictEqual(D.changeValue({ v:1, type:"review", id:"r", data:null, from:"f", sum:"s" }), { type:"review", data:null, from:"f" });
+  assert.deepStrictEqual(D.changeValue({ v:1, type:"annotation", id:"x", data:null, from:null }), { type:"annotation", id:"x", data:null, from:null });
+});
+
+t("foldSpaces：Unicode 空白類裡一般空白與全形空白以外的都換成一般空白；其餘字元、鍵名、非字串照舊", ()=>{
+  const c=cp=>String.fromCodePoint(cp);
+  for(const cp of [0xa0,0x1680,0x2000,0x2002,0x2009,0x200a,0x202f,0x205f]) assert.strictEqual(D.foldSpaces("a"+c(cp)+"b"), "a b", cp.toString(16));
+  const keep="全形"+c(0x3000)+"空白、零寬"+c(0x200b)+c(0x200d)+c(0xfeff)+"、換行\n\r\t👨‍👩‍👧";
+  assert.strictEqual(D.foldSpaces(keep), keep);
+  const key="k"+c(0xa0);
+  const v={ [key]:"x"+c(0xa0), n:null, b:true, x:1.5, a:["y"+c(0x2009), { q:c(0x202f) }], ctx:{ block:"p"+c(0xa0)+"q", prev:null } };
+  assert.deepStrictEqual(D.foldSpaces(v), { [key]:"x ", n:null, b:true, x:1.5, a:["y ", { q:" " }], ctx:{ block:"p q", prev:null } });
+  assert.strictEqual(D.foldSpaces(null), null);
+  assert.strictEqual(D.foldSpaces(undefined), undefined);
+});
+
 console.log(`\n${n} checks passed`);
