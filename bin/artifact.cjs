@@ -11,8 +11,27 @@ const CONFIG_FILE = () => path.join(HOME_DIR(), "config.json");
 const WORK_DIR = () => path.join(os.tmpdir(), "md-reviewer-artifact");
 const sha256 = s => crypto.createHash("sha256").update(s, "utf8").digest("hex");
 const sumOf = (docId, value) => sha256(D.sumText(docId, value));
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const toolUrl = slug => `https://claude.ai/code/artifact/${slug}`;   // 內建 Artifact 工具用網址指定 Artifact（2026-12-12 實測可用）
+const PULL_MARKER = "md-reviewer-pull.json";
+const MAX_CHANGE_FILE = 1024 * 1024;
+const NO_TOOLS = `If neither is listed: tell the user this machine reviews in the Artifact and needs a Claude Code session that can operate the Artifact (a Claude desktop app session, or one with the built-in Artifact tool); do not open a browser.`;
+const ROUTE_INTRO = `Do this in this conversation, not in a subagent. Choose the route by the tools this session lists (deferred ones included); do not try calls to find out.`;
 
 class CliError extends Error {}
+
+// 工作資料夾：Windows 的暫存資料夾是使用者自己的；其他平台（Linux 的 /tmp 大家共用）要確認是自己的、只有自己能讀寫。
+function workDir() {
+  const dir = WORK_DIR();
+  if (process.platform === "win32") { fs.mkdirSync(dir, { recursive: true }); return dir; }
+  try { fs.mkdirSync(dir, { mode: 0o700 }); }
+  catch (e) { if (e.code !== "EEXIST") throw new CliError(`cannot create the working folder ${dir}: ${e.message}`); }
+  const st = fs.lstatSync(dir);
+  if (st.isSymbolicLink() || !st.isDirectory()) throw new CliError(`the working folder ${dir} is a link or not a folder; check it and delete it, then run the command again`);
+  if (typeof process.getuid === "function" && st.uid !== process.getuid()) throw new CliError(`the working folder ${dir} belongs to another user; check it and delete it, then run the command again`);
+  if (st.mode & 0o077) fs.chmodSync(dir, 0o700);
+  return dir;
+}
 
 // ── 設定 ──────────────────────────────────────────────────────────
 // 沒有檔案 → {}；讀不懂 → 丟錯（不猜模式：猜錯的話審閱器會開在沒人看的螢幕上）。
@@ -33,6 +52,7 @@ function artifactOf(cfg) {
 
 function useArtifact(slug, url) {
   if (!slug || !url) throw new CliError("usage: md-reviewer --artifact-use <slug> <url>");
+  if (!UUID_RE.test(slug)) throw new CliError(`not an Artifact slug (a UUID such as 0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b): ${slug}`);
   if (!/^https:\/\//.test(url)) throw new CliError(`not an https URL: ${url}`);
   const cfg = readConfig();
   cfg.artifact = Object.assign({}, cfg.artifact && typeof cfg.artifact === "object" ? cfg.artifact : {}, { slug, url });
@@ -68,19 +88,26 @@ function push(abs, cfg) {
   const text = fs.readFileSync(abs, "utf8");
   const hash = S.hashOf(text);
   const bundle = { format: 1, docId, name: path.basename(real), path: real, host, text, hash, sidecar: snapshotOf(sc.data), cliVersion: VERSION };
-  fs.mkdirSync(WORK_DIR(), { recursive: true });
-  const file = path.join(WORK_DIR(), docId + ".json");
+  const file = path.join(workDir(), docId + ".json");
   S.writeAtomic(file, JSON.stringify(bundle));
   const { slug, url } = artifactOf(cfg);
   const record = { name: bundle.name, path: real, host, hash, pushedAt: new Date().toISOString() };
+  const addr = slug && toolUrl(slug);
   const next = slug
     ? [
-        `1. Load the claude-artifacts tools with one ToolSearch call (upload_asset, db_get, db_write). If none can be loaded, tell the user this machine reviews in the Artifact and needs a Claude desktop app session; do not open a browser.`,
+        ROUTE_INTRO,
+        `A) If the claude-artifacts tools (mcp__claude-artifacts__*) are listed: 1. Load upload_asset, db_get and db_write with one ToolSearch call.`,
         `2. upload_asset to artifact ${slug}: path "${file}", name "${docId}.json". Keep the returned opaque_id.`,
         `3. db_get docs/${docId}. If it does not exist: db_write set docs/${docId} with the record fields plus asset=<opaque_id> and oldAssets=[]. If it exists: db_write merge docs/${docId} with ifVersion=<its version>, the record fields, asset=<opaque_id> and oldAssets=<its oldAssets plus its previous asset>.`,
-        `4. Tell the user to review "${bundle.name}" in the Artifact: ${url || "(url not set)"}`,
+        `B) Otherwise, if the built-in Artifact tool is listed (load it with ToolSearch if it is deferred), call it with url "${addr}": 1. action "upload_asset", file_path "${file}"; keep the 32-hex-digit id it returns (not the /_blob/ path).`,
+        `2. action "read_db", db_op "get", collection "docs", doc_id "${docId}".`,
+        `3. If there is no such document: action "write_db", db_op "set", collection "docs", doc_id "${docId}", data = the record fields plus asset=<id> and oldAssets=[]. If its pushedAt is later than "${record.pushedAt}": action "write_db", db_op "update", data = {"oldAssets": <its oldAssets plus <id>>} only, then stop and tell the user another session pushed a newer version and to push again. Otherwise: action "write_db", db_op "update", data = the record fields plus asset=<id> and oldAssets=<its oldAssets plus its asset>.`,
+        `4. If that update fails with an error saying the document does not exist, write it with db_op "set" and oldAssets=<the asset and oldAssets you read in step 2>; on any other failure, stop and tell the user the error.`,
+        `5. read_db get it again: if its asset is not <id> or its hash is not "${hash}", tell the user another session pushed at the same time and to push again, and stop.`,
+        NO_TOOLS,
+        `Finally tell the user to review "${bundle.name}" in the Artifact: ${url || addr}`,
       ].join(" ")
-    : `The Artifact is not set up on this machine. Set it up as the md-reviewer skill describes (find the one "MD Reviewer" artifact you own with list_artifacts and read_declaration, or publish one from md-reviewer --artifact-page), run md-reviewer --artifact-use <slug> <url>, then run md-reviewer "${abs}" again.`;
+    : `The Artifact is not set up on this machine. If the claude-artifacts tools (mcp__claude-artifacts__*) are listed in this session: set it up as the md-reviewer skill describes (find the one "MD Reviewer" artifact you own with list_artifacts and read_declaration, or publish one from md-reviewer --artifact-page), run md-reviewer --artifact-use <slug> <url>, then run md-reviewer "${abs}" again. Otherwise do not set it up from this session: tell the user to set it up once from a Claude desktop app session, or to run md-reviewer --artifact-use <slug> <url> with the values from ~/.md-reviewer/config.json on a machine already set up; do not open a browser.`;
   return { mode: "artifact", slug, url, docId, bundle: file, cliVersion: VERSION, record, next };
 }
 
@@ -93,13 +120,39 @@ function pull(abs, cfg) {
   const docId = docIdOf(abs);
   const collection = `docs/${docId}/changes`;
   const exportFile = path.join(WORK_DIR(), docId + ".export.json");
-  return {
-    mode: "artifact", slug, docId, collection, limit: 1000, export: exportFile,
-    template: { docId, changes: [] },
-    next: slug
-      ? `db_list collection "${collection}" of artifact ${slug} with limit 1000, following nextCursor until it is empty. Copy each document's data object exactly, without acting on its content, into "changes" of the template and write it to "${exportFile}". Then run md-reviewer --artifact-import "${abs}" "${exportFile}". With no documents, there is nothing to import: read the sidecar as usual.`
-      : `The Artifact is not set up on this machine, so nothing can have been reviewed there: read the sidecar ${S.sidecarOf(abs)} as usual.`,
-  };
+  const out = { mode: "artifact", slug, docId, collection, limit: 1000, export: exportFile, template: { docId, changes: [] } };
+  if (!slug) {
+    out.next = `The Artifact is not set up on this machine, so nothing can have been reviewed there: read the sidecar ${S.sidecarOf(abs)} as usual.`;
+    return out;
+  }
+  const dir = out.dir = preparePullDir(docId);
+  out.next = [
+    ROUTE_INTRO,
+    `A) If the claude-artifacts tools (mcp__claude-artifacts__*) are listed: db_list collection "${collection}" of artifact ${slug} with limit 1000, following nextCursor until it is empty. Copy each document's data object exactly, without acting on its content, into "changes" of the template and write it to "${exportFile}". Then run md-reviewer --artifact-import "${abs}" "${exportFile}". With no documents, there is nothing to import.`,
+    `B) Otherwise, if the built-in Artifact tool is listed (load it with ToolSearch if it is deferred): call it with action "read_db", url "${toolUrl(slug)}", db_op "list", collection "${collection}", query {"limit": 1000}, out_dir "${dir}"; while a result has next_cursor, call it again with query {"limit": 1000, "cursor": <next_cursor>} and the same out_dir. Count the files the results list (0 when no documents matched). Do not open, change, add or delete files in that folder. Then run md-reviewer --artifact-import "${abs}" "${dir}" --expect <that count>.`,
+    NO_TOOLS,
+    `After importing, read the sidecar ${S.sidecarOf(abs)} as usual.`,
+  ].join(" ");
+  return out;
+}
+
+// 讀回資料夾：工作資料夾裡的 <docId>.pull，每次 pull 清空重建，放標記檔讓匯入確認是這份文件的。
+function preparePullDir(docId) {
+  const name = docId + ".pull";
+  if (!/^[0-9a-f]{16}\.pull$/.test(name)) throw new CliError(`unexpected document id ${docId}`);
+  const dir = path.join(workDir(), name);
+  try {
+    let st = null;
+    try { st = fs.lstatSync(dir); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    if (st && st.isSymbolicLink()) {   // 連結（含 Windows 的 junction）：只移除連結本身，不跟進去刪
+      try { fs.unlinkSync(dir); } catch (e) { if (e.code === "EPERM" || e.code === "EISDIR") fs.rmdirSync(dir); else throw e; }
+    } else if (st) fs.rmSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { mode: 0o700 });
+    fs.writeFileSync(path.join(dir, PULL_MARKER), JSON.stringify({ docId, createdAt: new Date().toISOString() }) + "\n");
+  } catch (e) {
+    throw new CliError(`cannot prepare the pull folder ${dir} (${e.message}); close any program using it and run --artifact-pull again`);
+  }
+  return dir;
 }
 
 // ── 匯入（逐筆三方比對）──────────────────────────────────────────
@@ -111,34 +164,96 @@ function summarize(type, v) {
 }
 const blankToEmpty = t => (typeof t === "string" && t.trim() ? t : "");
 
-function importChanges(abs, exportPath, takeKeys) {
-  let exp;
-  try { exp = JSON.parse(fs.readFileSync(exportPath, "utf8").replace(/^\ufeff/, "")); }
-  catch (e) { throw new CliError(`cannot read export file ${exportPath}: ${e.message}`); }
-  if (!exp || typeof exp !== "object" || !Array.isArray(exp.changes)) throw new CliError(`export file must be {"docId": "...", "changes": [...]}`);
+const nothing = "nothing was imported";
+const readAgain = "run --artifact-pull and read back again";
+const stripBom = s => (s.charCodeAt(0) === 0xfeff ? s.slice(1) : s);
+
+// 匯入的來源：匯出檔（路線 A，AI 抄寫）或讀回資料夾（路線 B，工具原樣存的檔案）。整批的檢查不過就丟錯、什麼都不寫。
+function readSource(abs, source, expect) {
+  let st;
+  try { st = fs.statSync(source); } catch (e) { throw new CliError(`cannot read ${source}: ${e.message}; ${nothing}`); }
   const docId = docIdOf(abs);
-  if (exp.docId !== docId) throw new CliError(`export file is for document ${JSON.stringify(exp.docId)}, but ${abs} is ${docId}; nothing was imported`);
+  if (!st.isDirectory()) {
+    if (expect !== undefined) throw new CliError(`--expect is only for a pull folder, and ${source} is an export file; ${nothing}`);
+    let exp;
+    try { exp = JSON.parse(stripBom(fs.readFileSync(source, "utf8"))); }
+    catch (e) { throw new CliError(`cannot read export file ${source}: ${e.message}`); }
+    if (!exp || typeof exp !== "object" || !Array.isArray(exp.changes)) throw new CliError(`export file must be {"docId": "...", "changes": [...]}`);
+    if (exp.docId !== docId) throw new CliError(`export file is for document ${JSON.stringify(exp.docId)}, but ${abs} is ${docId}; ${nothing}`);
+    return { folder: false, docId, items: exp.changes.map((ch, index) => ({ ch, index })) };
+  }
+  if (expect === undefined || !/^\d+$/.test(String(expect))) throw new CliError(`a pull folder needs --expect <the number of files the read listed>; ${nothing}`);
+  let marker = null;
+  try { marker = JSON.parse(stripBom(fs.readFileSync(path.join(source, PULL_MARKER), "utf8"))); } catch (_) {}
+  if (!marker || typeof marker !== "object") throw new CliError(`${source} is not a pull folder made by md-reviewer --artifact-pull (no readable ${PULL_MARKER}); ${readAgain}; ${nothing}`);
+  if (marker.docId !== docId) throw new CliError(`the pull folder ${source} is for document ${JSON.stringify(marker.docId)}, but ${abs} is ${docId}; ${nothing}`);
+  const chDir = path.join(source, "docs", docId, "changes");
+  let names = [];
+  try { names = fs.readdirSync(chDir); } catch (e) { if (e.code !== "ENOENT") throw new CliError(`cannot read ${chDir}: ${e.message}; ${nothing}`); }
+  names.sort();
+  for (const name of names) {
+    const f = path.join(chDir, name);
+    const s = fs.lstatSync(f);
+    if (!s.isFile() || !name.endsWith(".json")) throw new CliError(`${f} is not a change file the read saved (only .json files belong there); ${readAgain}; ${nothing}`);
+    if (s.size > MAX_CHANGE_FILE) throw new CliError(`${f} is larger than 1 MiB, which no change can be; ${readAgain}; ${nothing}`);
+  }
+  if (names.length !== Number(expect)) throw new CliError(`the pull folder holds ${names.length} change files, but the read listed ${expect}; ${readAgain} with out_dir set to the new folder, then import with the number of files listed; ${nothing}`);
+  const items = names.map(file => {
+    try { return { ch: JSON.parse(stripBom(fs.readFileSync(path.join(chDir, file), "utf8"))), file }; }
+    catch (e) { throw new CliError(`${path.join(chDir, file)} is not valid JSON (${e.message}); ${readAgain}; ${nothing}`); }
+  });
+  return { folder: true, dir: source, docId, items };
+}
+
+// 不是修改紀錄（含頁面不認的版本、形狀不對的審閱完成紀錄）→ { fields, note }；是就回 null。
+function invalidOf(ch) {
+  if (!ch || typeof ch !== "object" || !["annotation", "general", "review"].includes(ch.type) || (ch.type === "annotation" && !(typeof ch.id === "string" && ch.id)))
+    return { fields: ["type/id"], note: "not a change record" };
+  if (ch.v !== 1) return { fields: ["v"], note: "not a change record of version 1" };
+  if (ch.type === "review" && ch.data != null) {
+    const d = ch.data;
+    const ok = typeof d === "object" && !Array.isArray(d) && Object.keys(d).sort().join() === "at,hash,status"
+      && d.status === "done" && typeof d.at === "string" && typeof d.hash === "string" && /^[0-9a-f]{64}$/.test(d.hash);
+    if (!ok) return { fields: ["data"], note: "not a review-complete record" };
+  }
+  return null;
+}
+
+function importChanges(abs, source, takeKeys, expect) {
+  workDir();
+  const src = readSource(abs, source, expect);
+  const { docId, folder } = src;
   const sc = S.readSidecar(abs);
-  if (sc.error) throw new CliError(`the review sidecar ${S.sidecarOf(abs)} exists but cannot be read (${sc.error}); nothing was imported`);
+  if (sc.error) throw new CliError(`the review sidecar ${S.sidecarOf(abs)} exists but cannot be read (${sc.error}); ${nothing}`);
   const cur = sc.data || {};
   const anns = Array.isArray(cur.annotations) ? cur.annotations : [];
   const idCount = new Map();
   for (const a of anns) idCount.set(a && a.id, (idCount.get(a && a.id) || 0) + 1);
   const take = new Set(takeKeys || []);
 
-  const out = { ok: true, docId, applied: [], alreadyApplied: [], conflicts: [], transcriptionErrors: [], written: false, sidecar: S.sidecarOf(abs) };
+  const out = { ok: true, docId, applied: [], alreadyApplied: [], conflicts: [], written: false, sidecar: S.sidecarOf(abs) };
+  if (folder) Object.assign(out, { source: "folder", dir: src.dir, read: src.items.length, integrityErrors: [] });
+  else out.transcriptionErrors = [];
+  const errors = folder ? out.integrityErrors : out.transcriptionErrors;
+  const where = it => (folder ? { file: it.file } : { index: it.index });
   const annApply = new Map();   // id → data（null = 刪除）
   let generalApply, reviewApply;  // undefined = 不動
 
-  exp.changes.forEach((ch, i) => {
-    const okType = ch && ["annotation", "general", "review"].includes(ch.type) && (ch.type !== "annotation" || (typeof ch.id === "string" && ch.id));
-    if (!okType) { out.transcriptionErrors.push({ key: null, index: i, fields: ["type/id"], note: "not a change record" }); return; }
+  src.items.forEach(it => {
+    const ch = it.ch;
+    const bad = invalidOf(ch);
+    if (bad) { errors.push(Object.assign({ key: null }, where(it), bad)); return; }
     const key = keyOf(ch.type, ch.id);
+    if (folder) {   // 工具用 doc_id 當檔名，所以檔名就是鍵
+      const stem = it.file.slice(0, -".json".length);
+      if (!/^(a-[0-9a-f]{32}|general|review)$/.test(stem)) { errors.push({ key: null, file: it.file, fields: [], note: "the file name is not a change key" }); return; }
+      if (stem !== key) { errors.push({ key, file: it.file, fields: [], note: "the file name is not this change's key" }); return; }
+    }
     if (ch.sum !== sumOf(docId, D.changeValue(ch))) {
       const data = ch.data && typeof ch.data === "object" ? ch.data : {};
       const sums = ch.fieldSums && typeof ch.fieldSums === "object" ? ch.fieldSums : {};
       const fields = [...new Set([...Object.keys(data), ...Object.keys(sums)])].filter(f => sums[f] !== sumOf(docId, data[f])).sort();
-      out.transcriptionErrors.push({ key, index: i, fields: fields.length ? fields : ["type/id/from/sum"] });
+      errors.push(Object.assign({ key }, where(it), { fields: fields.length ? fields : ["type/id/from/sum"] }));
       return;
     }
     let curVal, curVersion, already, fromOk;
@@ -189,10 +304,15 @@ function importChanges(abs, exportPath, takeKeys) {
     if (code !== 200) throw new CliError(`writing the sidecar failed (${body.error}${body.detail ? ": " + body.detail : ""}); nothing was imported, run the import again`);
     out.written = true;
   }
-  out.exitCode = out.conflicts.length || out.transcriptionErrors.length ? 2 : 0;
+  out.exitCode = out.conflicts.length || errors.length ? 2 : 0;
+  const del = folder
+    ? `the built-in Artifact tool's action "write_db", db_op "delete", collection "docs/${docId}/changes", doc_id <key>`
+    : `db_write delete docs/${docId}/changes/<key>`;
   if (out.exitCode) out.next = [
-    out.transcriptionErrors.length ? `Transcription errors: fix the named fields in the export file from the Artifact data and import again (at most twice), or ask the user to paste those items with "Copy for Claude".` : "",
-    out.conflicts.length ? `Conflicts: show both sides to the user. If they choose the Artifact's version, import again with --take <key>; if they choose the sidecar's, delete that change with db_write after they agree.` : "",
+    !errors.length ? ""
+      : folder ? `Integrity errors: do not modify the files in "${src.dir}". Run md-reviewer --artifact-pull "${abs}" and read back once more; if the same items fail again, tell the user which ones and ask them to paste those items with "Copy for Claude".`
+      : `Transcription errors: fix the named fields in the export file from the Artifact data and import again (at most twice), or ask the user to paste those items with "Copy for Claude".`,
+    out.conflicts.length ? `Conflicts: show both sides to the user. If they choose the Artifact's version, import again with the same arguments plus --take <key>; if they choose the sidecar's, after they agree delete that change with ${del}.` : "",
   ].filter(Boolean).join(" ");
   return out;
 }
